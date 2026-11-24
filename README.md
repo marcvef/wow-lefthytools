@@ -189,7 +189,8 @@ minimap, and you on theirs, without being in a group.
   achievements and the like. The chat box stays on it ("LTC:") until you switch with
   `/s`, `/g`, `/p`, ...
   - **Missed lines:** if you were offline, you get the LTC lines of the last 24 hours when you come
-    online, marked as missed with their time, from whichever friend was there.
+    online, marked as missed with their time, from whichever friend was there, in the order they
+    were written (they're collected for a moment first, about 20 seconds after logging in).
   - **Mentions:** a line with your character's name or your BattleTag's name stands out, flashes the
     game's taskbar icon and LTC's tab, and plays LTC's sound.
   - **Who's in:** `/ltc who <text>` (`/ltc who Deadmines`) asks everyone; they click **I'm in** or

@@ -31,6 +31,12 @@ local B = ns.Beacon
 -- seconds apart are the same line (the holders' times differ by the way there). LefthyToolsDB.ltcSeen
 -- keeps what was shown (lines that came live too) for SEEN_KEEP seconds. So the same words from the same
 -- friend twice within SAME seconds show once if both were missed.
+--
+-- Shown in the order they were written: several friends send theirs at the same time, each its own list, so
+-- what comes is collected (LefthyToolsDB.ltcWaiting, by time; saved, since the holders forget a line once it
+-- went: a /reload doesn't lose any) and shown once nothing more came for QUIET seconds, SETTLE seconds
+-- after logging in at the earliest (friends answer one after the other), MAX_WAIT after the first line at
+-- the latest. Live lines aren't held back. A friend who comes online later brings a later batch.
 
 local KEEP = 24 * 3600      -- lines older than this aren't passed on
 local SEEN_KEEP = 25 * 3600 -- what was shown, kept for spotting a copy
@@ -43,6 +49,8 @@ local LOOK_EVERY = 2        -- friends online looked at (whom to offer lines)
 local PRUNE_EVERY = 60
 local FRIENDS_CACHE = 30    -- my Battle.net friends' accounts, read again after this long
 local MAX_SEEN = 2000
+local QUIET, SETTLE, MAX_WAIT = 8, 20, 90 -- lines collected: see above
+local SHOW_AT_ONCE = 10     -- collected lines shown a tick
 
 ---------------------------------------------------------------------------
 -- Accounts: mine, my Battle.net friends', a Beacon friend's
@@ -251,6 +259,13 @@ local function Prune()
 			known[acct] = nil
 		end
 	end
+	local waiting = Saved("ltcWaiting")
+	for i = #waiting, 1, -1 do
+		local line = waiting[i]
+		if type(line) ~= "table" or type(line.t) ~= "number" or now - line.t > SEEN_KEEP then
+			table.remove(waiting, i)
+		end
+	end
 	local seen, count = Saved("ltcSeen"), 0
 	for key, list in pairs(seen) do
 		local newest = type(list) == "table" and list[#list]
@@ -347,8 +362,89 @@ local function Deliver(now)
 	end
 end
 
+---------------------------------------------------------------------------
+-- Collecting what comes, shown in the order it was written
+---------------------------------------------------------------------------
+
+local startedAt, firstAt, newsAt -- the first tick, the first line waiting, the last line or answered offer (GetTime)
+local showing = false            -- the waiting lines are being shown
+
+local function ByTime(a, b)
+	return a.t < b.t
+end
+
+-- The waiting lines, oldest first ({ a, n, c, t, x }, as ltcHeld's); those from before a /reload too, looked
+-- at once (a hand-edited file).
+local checked = false
+local function Waiting()
+	local list = Saved("ltcWaiting")
+	if not checked then
+		checked = true
+		for i = #list, 1, -1 do
+			local line = list[i]
+			if not (type(line) == "table" and type(line.a) == "string" and type(line.n) == "string"
+				and type(line.t) == "number" and type(line.x) == "string" and Now() - line.t <= SEEN_KEEP) then
+				table.remove(list, i)
+			end
+		end
+		table.sort(list, ByTime)
+	end
+	return list
+end
+
+-- Put in its place by time (after those of the same second, which came before it).
+local function Collect(line)
+	local list = Waiting()
+	local at = #list + 1
+	while at > 1 and list[at - 1].t > line.t do
+		at = at - 1
+	end
+	table.insert(list, at, line)
+	firstAt = firstAt or GetTime()
+	newsAt = GetTime()
+end
+
+-- Another copy of a line that still waits: the earlier time counts (a relay's is when it got the line).
+local function Earlier(key, t)
+	local list = Waiting()
+	for i, line in ipairs(list) do
+		if math.abs(line.t - t) < SAME and Key(line.a, line.x) == key then
+			if t < line.t then
+				table.remove(list, i)
+				line.t = t
+				Collect(line)
+			end
+			return
+		end
+	end
+end
+
+local function ShowCollected(now)
+	startedAt = startedAt or now
+	local list = Waiting()
+	if not list[1] then
+		showing, firstAt = false, nil
+		return
+	elseif not (M.db.lefthyChat and M.enabled) then
+		return -- (LTC off: they wait, until Prune)
+	end
+	firstAt, newsAt = firstAt or now, newsAt or now
+	if not showing then
+		local quiet = now - newsAt >= QUIET and now - startedAt >= SETTLE
+		if not quiet and now - firstAt < MAX_WAIT then
+			return
+		end
+		showing = true
+	end
+	for _ = 1, math.min(SHOW_AT_ONCE, #list) do
+		local line = table.remove(list, 1)
+		B.LTCShowFriend(line.n ~= "" and line.n or "?", type(line.c) == "string" and line.c or nil, line.x, { missed = line.t })
+	end
+end
+
 local lastLook, lastPrune = -math.huge, -math.huge
 function B.TickMissed(now)
+	ShowCollected(now)
 	if now - lastPrune >= PRUNE_EVERY then
 		lastPrune = now
 		Prune()
@@ -386,12 +482,14 @@ local function ReceiveLine(rest)
 	end
 	text = B.Clean(text, B.LTC_TEXT_BYTES)
 	local key = Key(acct, text)
-	if text == "" or Seen(key, t) then
+	if text == "" then
+		return
+	elseif Seen(key, t) then
+		Earlier(key, t)
 		return -- (another friend brought it already, or it came live)
 	end
 	Saw(key, t)
-	name = B.Clean(name, 48)
-	B.LTCShowFriend(name ~= "" and name or "?", classFile ~= "" and classFile or nil, text, { missed = t })
+	Collect({ a = acct, n = B.Clean(name, 48), c = classFile ~= "" and classFile or nil, t = t, x = text })
 end
 
 -- From Chat.lua (B.ReceiveLTC): an offer, its answer, a line.
@@ -411,6 +509,9 @@ function B.ReceiveMissed(peer, id, word, rest)
 			end
 		end
 		B.Queue(id, "B" .. B.VERSION .. ";bq;" .. table.concat(take, "/"))
+		if take[1] then
+			newsAt = GetTime() -- (theirs come next: what's collected waits for them)
+		end
 	elseif word == "bq" then
 		local writers, acct, offered = Accounts(rest), PeerAccount(peer), peer.ltcOffered
 		if not (writers and acct and offered) then

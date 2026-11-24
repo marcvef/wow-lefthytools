@@ -424,7 +424,16 @@ account-bound items aren't shared. An empty slot (no link) is ignored.
     shown (lines that came live too) is kept in `LefthyToolsDB.ltcSeen` for 25 hours (key ->
     the last 4 times). The cost: the same words from the same friend twice within 30 s show once if
     both were missed; two holders online at once both send (each friend's copy is dropped on arrival).
-  - Not handled: a friend who `/reload`s while lines come loses those (they're forgotten once queued).
+  - *In order:* several friends send their lists at the same time, so a line isn't shown when it comes but
+    collected (`LefthyToolsDB.ltcWaiting`: `{ a, n, c, t, x }` sorted by `t`, then as they came; saved, since
+    the holders forget a line once queued, so a `/reload` while they wait loses none) and all are shown once
+    no line came and no offer was answered for `QUIET` (8 s), at the earliest `SETTLE` (20 s) after Beacon's
+    first tick (friends answer a login one after the other), at the latest `MAX_WAIT` (90 s) after the first
+    one, `SHOW_AT_ONCE` (10) a tick. A later copy of a line that still waits gives it the earlier time (a
+    relay's is when it got the line). Live lines aren't held back; a friend who comes online after that
+    brings a batch of their own, sorted too. With LTC off they wait (25 hours at most).
+  - Not handled: a friend who `/reload`s while lines come loses the ones on their way (they're forgotten
+    once queued).
 - **Who's in** (`ChatCalls.lua`): `/ltc who <text>` (`/ltc` only: `/l who wants to come?` stays a line;
   `/ltc` has a slash command of its own, `LEFTHYTOOLS_LTC`, which passes everything else to `/l`'s).
   Counts as a chat line for the limits. `B2;bw;<call id>;<text>` (id 1-999, per session) to friends on

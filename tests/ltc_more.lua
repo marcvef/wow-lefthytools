@@ -411,7 +411,7 @@ do
 	-- Eve comes: Bob's line she gets, Anna's not (Anna isn't her friend).
 	e = Start(EVE, { friends = { BOB }, saved = savedE })
 	mark = Mark(e)
-	Run(20)
+	Run(35)
 	missed = PrintedSince(e, mark, "(missed, ")
 	check(#missed == 1 and missed[1]:find("Bob was here", 1, true), "only her friends' lines reach her, got " .. #missed)
 	check(#HeldFor(b, EVE) == 0, "Bob forgets the rest for her: she won't take them")
@@ -425,7 +425,7 @@ do
 	check(#HeldFor(b, EVE) == 50 and HeldFor(b, EVE)[1].x == "line 6", "at most 50 lines per friend: the oldest go, got " .. #HeldFor(b, EVE))
 	e = Start(EVE, { friends = { BOB }, saved = savedE })
 	from, mark = #world.log + 1, Mark(e)
-	Run(40)
+	Run(50)
 	lines = Logged(from, EVE, BOB, "B2;bm;")
 	local most = 0
 	for i = 1, #lines do
@@ -466,10 +466,10 @@ do
 	end
 	c = Start(CEDRIC, { friends = { ANNA, BOB }, saved = savedC })
 	mark = Mark(c)
-	Run(20)
+	Run(35)
 	missed = PrintedSince(c, mark, "(missed, ")
-	check(#missed == 2 and missed[1]:find("for later", 1, true) and missed[2]:find("(missed, yesterday ", 1, true)
-		and missed[2]:find("from yesterday", 1, true), "updated, he gets them; one from the day before says so; too old: not at all, got " .. #missed)
+	check(#missed == 2 and missed[2]:find("for later", 1, true) and missed[1]:find("(missed, yesterday ", 1, true)
+		and missed[1]:find("from yesterday", 1, true), "updated, he gets them; one from the day before says so; too old: not at all, got " .. #missed)
 
 	-- Switched off (him): nothing answered, so Anna keeps them.
 	Set(c, "lefthyChatMissed", false)
@@ -484,6 +484,83 @@ do
 	Run(15)
 	check(#PrintedSince(c, mark, "(missed, ") == 0 and #HeldFor(a2, CEDRIC) == 1, "his setting off: nothing shown, and she keeps the line")
 	for _, client in ipairs({ a2, b, c, d, e }) do
+		Stop(client)
+	end
+end
+
+---------------------------------------------------------------------------
+section("LTC: missed lines from several friends, in the order they were written")
+---------------------------------------------------------------------------
+do
+	world.time = world.time + 100
+	local a = Start(ANNA, { friends = { BOB, CEDRIC } })
+	local b = Start(BOB, { friends = { ANNA, CEDRIC } })
+	local c = Start(CEDRIC, { friends = { ANNA, BOB } })
+	Run(15)
+	local savedC = Stop(c)
+	Run(3)
+	-- What each keeps for him: Anna every other line, Bob the rest, so each list alone has gaps.
+	local now = a.env.GetServerTime()
+	local function Keep(client, writer, n, t)
+		local held = client.env.LefthyToolsDB.ltcHeld
+		held[#held + 1] = { a = writer.acct, n = writer.name, c = writer.class, t = t, x = "line " .. n, f = { [CEDRIC.acct] = true } }
+	end
+	a.env.LefthyToolsDB.ltcHeld, b.env.LefthyToolsDB.ltcHeld = {}, {}
+	for i = 1, 24 do
+		Keep(i % 2 == 0 and a or b, i % 3 == 0 and BOB or ANNA, i, now - 3000 + i * 60)
+	end
+	Keep(a, ANNA, 25, now - 1000) -- (the writer's own time)
+	Keep(b, ANNA, 25, now - 998)  -- (the relay's, later: the same line)
+	Keep(b, BOB, 26, now - 999)   -- (between the two)
+	local function Order(list)
+		local out = {}
+		for _, line in ipairs(list) do
+			out[#out + 1] = line:match("line (%d+)")
+		end
+		return table.concat(out, ",")
+	end
+	local want = {}
+	for i = 1, 26 do want[i] = tostring(i) end
+	want = table.concat(want, ",")
+	c = Start(CEDRIC, { friends = { ANNA, BOB }, saved = savedC })
+	local from, mark = #world.log + 1, Mark(c)
+	Run(12)
+	check(#Logged(from, CEDRIC, nil, "B2;bm;") > 0 and #PrintedSince(c, mark, "(missed, ") == 0, "while they come: nothing shown yet")
+	Line(a, "a live one")
+	Run(2)
+	check(#PrintedSince(c, mark, "]: a live one") == 1 and #PrintedSince(c, mark, "(missed, ") == 0, "a live line isn't held back")
+	Run(30)
+	local got = PrintedSince(c, mark, "(missed, ")
+	check(Order(got) == want, "two friends' lists, shown as one in the order written, got " .. Order(got))
+	check(#c.env.LefthyToolsDB.ltcWaiting == 0, "nothing waits any more")
+
+	-- A /reload while they're collected: none lost, still in order.
+	savedC = Stop(c)
+	Run(3)
+	for i = 31, 40 do
+		Keep(i % 2 == 0 and a or b, ANNA, i, now - 600 + i)
+	end
+	c = Start(CEDRIC, { friends = { ANNA, BOB }, saved = savedC })
+	mark = Mark(c)
+	Run(14)
+	check(#PrintedSince(c, mark, "(missed, ") == 0 and #c.env.LefthyToolsDB.ltcWaiting == 10, "collected, kept in the saved variables, got "
+		.. #c.env.LefthyToolsDB.ltcWaiting)
+	savedC = Stop(c)
+	savedC.LefthyToolsDB.ltcWaiting[11] = { t = "broken" } -- (a hand-edited file)
+	c = Start(CEDRIC, { friends = { ANNA, BOB }, saved = savedC })
+	mark = Mark(c)
+	Run(35)
+	got = PrintedSince(c, mark, "(missed, ")
+	check(Order(got) == "31,32,33,34,35,36,37,38,39,40", "after the /reload: all of them, in order, got " .. Order(got))
+
+	-- One line long after logging in: after the quiet, without the login's wait.
+	mark = Mark(c)
+	Say(c, ANNA, ("B2;bm;%s;%d;MAGE;Anna Brook;line 50"):format(ANNA.acct, now - 10))
+	Run(5)
+	check(#PrintedSince(c, mark, "(missed, ") == 0, "a single line waits a moment for more")
+	Run(5)
+	check(#PrintedSince(c, mark, "line 50") == 1, "then it shows")
+	for _, client in ipairs({ a, b, c }) do
 		Stop(client)
 	end
 end
@@ -574,7 +651,7 @@ do
 	check(#window == count + 1 and window[#window]:find("Who's in? RFC, Bob?: 1 in (Bob Stone)", 1, true), "a window that can't redraw: a new tally line")
 	c = Start(CEDRIC, { friends = { ANNA, BOB }, saved = savedC })
 	local markC = Mark(c)
-	Run(20)
+	Run(35)
 	local missed = PrintedSince(c, markC, "(missed, ")
 	check(#missed == 1 and missed[1]:find("Who's in? RFC, Bob?", 1, true) and not missed[1]:find("|Haddon", 1, true),
 		"a friend offline gets the call as a line he missed, without the links, got " .. #missed)

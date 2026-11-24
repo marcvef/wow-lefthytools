@@ -692,5 +692,8 @@ ns.CHANGELOG = {
 	{ id = 228, module = "general",
 		en = { "/lefthy perf: why the game stutters", "If the game stutters, type /lefthy perf while it happens: it measures for 10 seconds (every addon's share, memory, events, what LefthyTools was doing) and shows a log. Its Send button sends it to friends who collect reports." },
 		de = { "/lefthy perf: warum das Spiel ruckelt", "Wenn das Spiel ruckelt, tipp /lefthy perf, während es passiert: es misst 10 Sekunden lang (den Anteil jedes Addons, Speicher, Events, was LefthyTools gerade tat) und zeigt ein Log. Sein Senden-Button schickt es an Freunde, die Berichte sammeln." } },
+	{ id = 229, module = "beacon",
+		en = { "Missed LTC lines in order", "LTC lines you missed now show in the order they were written, also when several friends send you theirs at once: they're collected first and come about 20 seconds after you log in." },
+		de = { "Verpasste LTC-Zeilen in Reihenfolge", "LTC-Zeilen, die du verpasst hast, erscheinen jetzt in der Reihenfolge, in der sie geschrieben wurden, auch wenn mehrere Freunde dir ihre gleichzeitig schicken: sie werden erst gesammelt und kommen etwa 20 Sekunden nach dem Einloggen." } },
 	-- New entries go here, at the end.
 }
