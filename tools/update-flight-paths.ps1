@@ -89,7 +89,10 @@ Write-Host "$count flight paths written to $target"
 # Flight points
 $nodes = Get-Table 'TaxiNodes'
 $points = New-Object System.Collections.Generic.List[string]
+# Nodes the client table lists but that have no flight master in the world (Powderfuse Port).
+$noFlightMaster = 3274, 3275
 foreach ($n in ($nodes | Sort-Object { [int]$_.ID })) {
+	if ([int]$n.ID -in $noFlightMaster) { continue }
 	if ([int]$n.CharacterBitNumber -le 0 -or $n.Name_lang -like 'zzOLD*') { continue } # not discoverable
 	$horde = [int]$n.MountCreatureID_0 -gt 0
 	$alliance = [int]$n.MountCreatureID_1 -gt 0
