@@ -695,5 +695,8 @@ ns.CHANGELOG = {
 	{ id = 229, module = "beacon",
 		en = { "Missed LTC lines in order", "LTC lines you missed now show in the order they were written, also when several friends send you theirs at once: they're collected first and come about 20 seconds after you log in." },
 		de = { "Verpasste LTC-Zeilen in Reihenfolge", "LTC-Zeilen, die du verpasst hast, erscheinen jetzt in der Reihenfolge, in der sie geschrieben wurden, auch wenn mehrere Freunde dir ihre gleichzeitig schicken: sie werden erst gesammelt und kommen etwa 20 Sekunden nach dem Einloggen." } },
+	{ id = 230, module = "chronicle",
+		en = { "Chronicle: friends' missing days", "If a friend's journal lacked days they had played (Compare showed flat distance and level for the last days), it's now asked for again from the start, at most every 6 hours per friend." },
+		de = { "Chronicle: fehlende Tage von Freunden", "Fehlten im Journal eines Freundes Tage, die er gespielt hat (Compare zeigte für die letzten Tage flache Distanz und Level), wird es jetzt von vorn neu angefragt, höchstens alle 6 Stunden pro Freund." } },
 	-- New entries go here, at the end.
 }

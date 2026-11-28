@@ -1037,6 +1037,54 @@ end
 -- The tick (Chronicle.lua's, once a second) and switching on and off
 ---------------------------------------------------------------------------
 
+-- A journal that says "complete" while it lacks days the friend demonstrably played (their live days,
+-- D2, name a newer day with at least five minutes played than any day of the journal): something got
+-- lost on the way (a record dropped, an end that came without its records) and the account's stamp
+-- ran ahead of what's held, so nothing older than it is ever asked for again. The stamp goes back to
+-- 0: everything is asked once more. At most once per account every HEAL_GAP (a cause that persists
+-- must not make it ask all the time).
+local HEAL_GAP, HEAL_CHECK, HEAL_MIN = 6 * 3600, 60, 300
+local lastHeal = -math.huge
+
+local function NewestLiveDay(acct)
+	local newest = ""
+	for _, f in pairs(store.friendStats or {}) do
+		if type(f) == "table" and f.acct == acct and type(f.days) == "table" then
+			for day, d in pairs(f.days) do
+				if type(d) == "table" and (d.played or 0) >= HEAL_MIN and day > newest then
+					newest = day
+				end
+			end
+		end
+	end
+	return newest
+end
+
+local function Heal(now)
+	if now - lastHeal < HEAL_CHECK then
+		return
+	end
+	lastHeal = now
+	for acct, a in pairs(store.book) do
+		if (a.u or 0) > 0 and (a.healAt or 0) < time() - HEAL_GAP and IsFriend(acct) then
+			local live = NewestLiveDay(acct)
+			if live ~= "" then
+				local held = ""
+				for _, c in pairs(a.chars) do
+					for day in pairs(c.days) do
+						if day > held then
+							held = day
+						end
+					end
+				end
+				if live > held then
+					a.u, a.healAt = 0, time()
+				end
+			end
+		end
+	end
+end
+
 function C.SyncTick(now)
 	if not store or LT.InFight() then
 		-- In a fight nothing of this runs (LT.InFight: up to 15 minutes unbroken): friends' messages
@@ -1055,6 +1103,7 @@ function C.SyncTick(now)
 		StampChar(char, true, withProfile)
 	end
 	Incoming(now) -- (friends' messages, merged here, not in the event)
+	Heal(now)
 	-- No progress for a while: someone else may answer. Only once everything that came is merged
 	-- (each record merged is progress too). While the friend asked is fighting (their state says so),
 	-- that time doesn't count: newer builds answer only after their fight (FRIEND_FIGHT at most: a

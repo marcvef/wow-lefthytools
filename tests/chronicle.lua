@@ -1984,6 +1984,36 @@ do
 	C.NewsChanged()
 end
 
+section("Chronicle: a journal that lacks days the friend played is asked for again")
+do
+	local C = ns.Chronicle
+	local carl = C.Hash("Carl#3456")
+	local book = CDB.book[carl]
+	local savedU, savedHeal, savedStats = book.u, book.healAt, CDB.friendStats["Carl Heal"]
+	-- (newer than any day Carl's other characters hold in this test: tomorrow)
+	local older, newer = date("%Y-%m-%d", time() - 3 * 86400), date("%Y-%m-%d", time() + 86400)
+	local key = "Carlheal-Realmy"
+	book.chars[key] = { name = "Carlheal", realm = "Realmy", days = { [older] = { u = 1, played = 3600 } }, news = {} }
+	book.u, book.healAt = savedU > 0 and savedU or 5000, nil
+	local keep = book.u
+	CDB.friendStats["Carl Heal"] = { acct = carl, level = 10, days = { [newer] = { played = 120 } } }
+	Advance(61)
+	check(book.u == keep, "a short day (2 minutes) of a friend's live days isn't a gap")
+	CDB.friendStats["Carl Heal"].days[newer].played = 1800
+	Advance(61)
+	check(book.u == 0 and book.healAt, "a played day the journal lacks: the account is asked for again from the start")
+	book.u = keep
+	Advance(61)
+	check(book.u == keep, "... and not again within hours (a cause that stays must not make it ask all the time)")
+	book.chars[key].days[newer] = { u = 2, played = 1800 }
+	book.healAt = 1
+	Advance(61)
+	check(book.u == keep, "a journal that has that day: nothing to heal")
+	book.chars[key], book.healAt, book.u = nil, savedHeal, savedU
+	CDB.friendStats["Carl Heal"] = savedStats
+	C.NewsChanged()
+end
+
 section("Chronicle: an answer to a friend is built over several ticks")
 do
 	local C, B = ns.Chronicle, ns.Beacon

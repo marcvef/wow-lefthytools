@@ -515,6 +515,14 @@ once; friends drop records stamped beyond a week, and new stamps would go on fro
 everything of mine from now on start. With "all my characters" off, playing another character than
 last time restamps its records, so friends who hold the other one ask for it.
 
+**Healing a journal that ran ahead of its records** (`Heal`, once a minute on the tick): an account's
+stamp (`book[acct].u`, "complete up to") can end up ahead of the records held (an end that came without
+its records: a real book held days only up to a week back for every friend, with stamps of the day
+before, and nothing older than the stamp is ever asked for). When a friend's live days (`friendStats`,
+by `acct`) have a day with at least 5 minutes played that is newer than any day of their journal, the
+stamp goes back to 0 and everything is asked again, at most every 6 hours per account (`healAt`; a cause
+that stays must not make it ask all the time). The root cause was not found by reading the code.
+
 **Known limit:** one stamp per account. Playing the same Battle.net account on two PCs (two
 SavedVariables) makes two authors: a friend who already holds the newer stamps of one PC won't
 ask for the older ones of the other until they change again.
