@@ -632,19 +632,36 @@ end
 -- The dropdown
 ---------------------------------------------------------------------------
 
--- A small "+" button on a result (the dropdown's rows, the search results): adds the row's item to the watch list.
--- Its own click (the row's click, the item's details, isn't triggered); hidden once the item is watched.
+-- A small "+" / "-" button on a result (the dropdown's rows, the search results): adds the row's item to the watch
+-- list, or removes it when it's watched already (St.SetPlus). Its own click (the row's click, the item's details,
+-- isn't triggered).
+function St.SetPlus(b, item)
+	b.item = item
+	b.watched = St.Watched(item) and true or false
+	b.Text:SetText(b.watched and "-" or "+")
+end
+
 function St.NewPlus(parent, onClick)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(16, 16)
 	b.Text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	b.Text:SetAllPoints()
 	b.Text:SetText("+")
-	b:SetScript("OnClick", onClick)
+	b:SetScript("OnClick", function(self)
+		local item = self.item
+		if type(item) == "number" then
+			if St.Watched(item) then
+				St.Unwatch(item)
+			else
+				St.Watch(item)
+			end
+		end
+		onClick(self)
+	end)
 	b:SetScript("OnEnter", function(self)
 		self.Text:SetTextColor(1, 1, 1)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Add to watch list"], 1, 1, 1)
+		GameTooltip:SetText(self.watched and L["Remove from watch list"] or L["Add to watch list"], 1, 1, 1)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function(self)
@@ -681,8 +698,7 @@ function St.NewDrop(box)
 		r.Icon = r:CreateTexture(nil, "ARTWORK")
 		r.Icon:SetSize(16, 16)
 		r.Icon:SetPoint("LEFT", 2, 0)
-		r.Plus = St.NewPlus(r, function(self)
-			St.Watch(self:GetParent().item)
+		r.Plus = St.NewPlus(r, function()
 			St.LayDrop()
 		end)
 		r.Plus:SetPoint("RIGHT", -3, 0)
@@ -745,7 +761,8 @@ function St.LayDrop()
 		local c = list[i]
 		if c then
 			r.item = c.item
-			r.Plus:SetShown(not c.watched and not St.Watched(c.item))
+			St.SetPlus(r.Plus, c.item)
+			r.Plus:Show()
 			r.Icon:SetTexture(Wn.ItemIcon(c.item))
 			r.Name:SetText(St.Marked(c.item, c.at, c.len))
 			local low = St.Low(c.item)
@@ -1030,13 +1047,11 @@ function T.Fill(row, e)
 		dot:Hide()
 	end
 	if not row.Plus then
-		row.Plus = St.NewPlus(row, function(self)
-			St.Watch(self:GetParent().plusItem)
-		end)
+		row.Plus = St.NewPlus(row, function() end)
 		row.Plus:SetPoint("BOTTOMRIGHT", -4, 3)
 	end
-	row.plusItem = e.item
-	row.Plus:SetShown(St.query ~= "" and not St.Watched(e.item))
+	St.SetPlus(row.Plus, e.item)
+	row.Plus:SetShown(St.query ~= "")
 end
 
 function T.Key(e)
