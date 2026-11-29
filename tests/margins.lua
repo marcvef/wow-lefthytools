@@ -19,9 +19,9 @@ local function Wait(seconds)
 	Advance(seconds)
 	spent = spent + seconds
 end
--- The engine's prices of this realm and faction, made older by that many seconds.
+-- The engine's prices of my faction's auction house, made older by that many seconds.
 local function Age(seconds)
-	local items = ns.WhyPoor.DB().prices.houses["Realmy-Alliance"].items
+	local items = ns.WhyPoor.DB().prices.houses["-Alliance"].items
 	for item, text in pairs(items) do
 		local e = P.Decode(text)
 		e.seen = e.seen - seconds
@@ -37,7 +37,7 @@ local whypoorDB = LT:GetModule("whypoor").db
 local autoScanWas = whypoorDB.autoScan
 whypoorDB.autoScan = false -- (this file scans when Margins asks; WhyPoor?'s scan on opening: whypoor_prices.lua)
 local BOLT_ITEM, VEST_ITEM = 2996, 2568
-local REALM = "Realmy-Alliance"
+local REALM = "-Alliance"
 ITEMS[BOLT_ITEM] = { name = "Bolt of Linen Cloth", quality = 1, price = 40 }
 ITEMS[VEST_ITEM] = { name = "Brown Linen Vest", quality = 1, price = 50, classID = 4 }
 ITEMS[THREAD] = { name = "Coarse Thread", quality = 1, price = 2 }
@@ -89,7 +89,7 @@ local linen = Mg.AHPrice(LINEN)
 check(linen and linen.p == 12 and linen.q == 23 and time() - linen.t <= 2, "a commodity: the cheapest not of mine, how many listed, when")
 local bolt = Mg.AHPrice(BOLT_ITEM)
 check(bolt and bolt.p == 100, "items: an auction's buyout for one, got " .. tostring(bolt and bolt.p))
-check(ns.WhyPoor.DB().prices.houses[REALM].items[LINEN] ~= nil, "kept for this realm and faction (the engine's)")
+check(ns.WhyPoor.DB().prices.houses[REALM].items[LINEN] ~= nil, "kept for my faction's auction house (the engine's)")
 r = Mg.Recipe(BOLT)
 check(r.complete and r.cost == 24 and r.reagents[1].source == "ah", "cost: two linen at the AH's price")
 check(r.vendorRevenue == 40 and r.vendorProfit == 16, "sold to a vendor: 40c, 16c profit")

@@ -8,11 +8,12 @@ ns.WhyPoor = W
 -- and docs/beacon.md (the words). Beacon's B family, WhyPoor?'s letter w, only to friends whose build is from
 -- PRICES_SINCE on (their V2; before it's known, nothing; older builds ignore an unknown B word anyway), and only
 -- while WhyPoor? is on with its sharePrices setting and Beacon is on (both sides). Only friends on the same
--- realm and faction get prices: an offer names the auction house by a hash, and only a friend whose house it is
--- asks for them.
+-- auction house (ruleset and faction: no realm, P.HomeKey) get prices: an offer names the auction house by a hash,
+-- and only a friend whose house it is asks for them.
 --
 --   B2;wo;<house>;<age>        my last full scan of this auction house was age seconds ago (house: LT.Hash32 of
---                              "<realm>-<faction>"; ages, not times, since two computers' clocks differ)
+--                              P.HomeKey(): "-Horde" on a normal server, as every build since the realm went
+--                              empty; ages, not times, since two computers' clocks differ)
 --   B2;wq;<house>              send me yours (my newest data is older than yours)
 --   B2;wp;<house>;<age>;<entries>  prices, as old as age at most: <item>:<value>:<low>:<qty>:<days>:<unstable>,...
 --                              (base 36; value or low empty: none; unstable 1 or empty)
@@ -132,7 +133,7 @@ function S.ReadsPoints(peer)
 	return peer.readsPoints
 end
 
--- My auction house's name on the wire (this realm and faction), and its saved table.
+-- My auction house's name on the wire (P.HomeKey's hash), and its saved table.
 function S.MyHouse()
 	local key = P().HomeKey()
 	if key then

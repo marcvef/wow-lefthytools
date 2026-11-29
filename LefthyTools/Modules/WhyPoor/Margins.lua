@@ -81,7 +81,8 @@ end
 -- My recipes
 ---------------------------------------------------------------------------
 
--- What my characters on this realm know that makes an item: { { spell, line, recipe, who, current }, ... }
+-- What my characters know that makes an item (all of them: Forever's realm doesn't matter, whatever realm their
+-- record names): { { spell, line, recipe, who, current }, ... }
 -- (who: R.People's entry; a recipe two of them know: the one I play, else the best skill) and the same by
 -- spell. Built again when R.Revision moves.
 function Mg.MyRecipes()
@@ -94,10 +95,10 @@ function Mg.MyRecipes()
 		return mine.list, mine.bySpell
 	end
 	local list, bySpell = {}, {}
-	local realm, current = GetRealmName(), "me:" .. tostring(C.CurrentKey())
+	local current = "me:" .. tostring(C.CurrentKey())
 	for _, line in ipairs(ns.RecipeData.order or {}) do
 		for _, who in ipairs(R.People(line)) do
-			if who.mine and who.record and who.record.realm == realm then
+			if who.mine and who.record then
 				for spell in pairs(who.known or {}) do
 					local recipe = R.RecipeOf(spell)
 					if recipe and recipe.item and recipe.reagents[1] then

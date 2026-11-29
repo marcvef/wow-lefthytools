@@ -6,7 +6,7 @@ ns.WhyPoor = W
 local C = ns.Chronicle -- (C.QualityText, C.OpenInMyProfessionWindow)
 
 -- The window's Crafting tab (W.Crafting, Cf): the crafting margins (they were Chronicle's own window until build
--- 0.7.0-193). My characters' recipes on this realm (W.Margins: Mg.MyRecipes) worked out a few a frame (Mg.Compute:
+-- 0.7.0-193). My characters' recipes (W.Margins: Mg.MyRecipes) worked out a few a frame (Mg.Compute:
 -- the crafting part's Cr.Recipe), those with a number in the list: by gold per hour or profit per craft, all
 -- professions or one (the controls on the line above the list). A recipe's details: who makes it, its reagents and
 -- the cheapest way to each (crafted ones with their own line, the whole way in the hover), cost, both revenues,

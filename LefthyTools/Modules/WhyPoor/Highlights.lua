@@ -150,7 +150,7 @@ function Hl.NewAnswer(total)
 	return a
 end
 
--- Starts over: this realm's and faction's items (P.Saved, P.HomeKey: the house's items), their keys taken at once
+-- Starts over: my faction's auction house's items (P.Saved, P.HomeKey: the house's items), their keys taken at once
 -- (P.Keys: no sort, unlike P.Items; friends' items alone have no daily lows to compare).
 function Hl.Start()
 	local P = W.Prices
