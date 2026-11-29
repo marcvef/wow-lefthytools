@@ -819,6 +819,21 @@ do
 	X.UseValue(sure, X.Value(job, 2589))
 	check(sure.confidence == "high" and #sure.warnings == 0, "a sure price: no such line")
 	check(not X.Solid(ONE), "never a solid price (Worth your time still wants 3 days)")
+	-- Worth your time: of a price that new, what a vendor pays is still sure; an idea whose sure money alone
+	-- reaches the bar stays (an AH price never hides what its vendor prices made worth it).
+	local bar = X.Bar({ level = 30 }).hour
+	local function Grind(key, vendor)
+		local n = 20
+		local each = math.ceil(bar * 1.5 / n)
+		return { key = key, kind = "grind", perHour = n * each, items = { { item = ONE, n = n, each = each, source = "ah", vendor = vendor } },
+			why = {}, how = {}, warnings = {}, numbers = {}, confidence = "low", basis = "prices" }
+	end
+	local kept = X.Worth({ level = 30, ideas = { Grind("grind:vendor-enough", math.ceil(bar / 20)), Grind("grind:vendor-short", math.floor(bar / 40)),
+		Grind("grind:no-vendor", nil) } })
+	local names = {}
+	for _, it in ipairs(kept) do names[#names + 1] = it.key end
+	check(table.concat(names, ",") == "grind:vendor-enough", "a new AH price: kept when its vendor price alone reaches the bar, got "
+		.. table.concat(names, ","))
 	for _, id in ipairs({ ONE, THIN, OLD, SHAKY }) do FIX[id] = nil end
 end
 

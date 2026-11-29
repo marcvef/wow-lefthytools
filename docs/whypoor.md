@@ -609,7 +609,9 @@ message), or `/whypoor bar <gold>`, `auto` back); else 1.5 times your own gold p
 (`least`); else, while that isn't known or your gold went down (`spent`), level x 10s an hour. A one-off brings half
 an hour of the bar. A changed bar works the ideas out again (`I.BarChanged`). And at least 80% of its money rests on solid prices:
 coin and vendor prices are; an auction house price is when it's steady, not of low confidence and 3 days old or
-more (`X.Solid`). Quests (playing normally) and selling the bags (their tab) are never listed. A kept idea gets
+more (`X.Solid`); of one that isn't yet (a one-day price), what a vendor pays for the item still counts as solid
+(`it.vendor`, kept by `X.Items`), and an idea whose solid money alone reaches the bar is kept whatever the share (a
+new auction house price never hides an idea its vendor prices made worth it). Quests (playing normally) and selling the bags (their tab) are never listed. A kept idea gets
 its main solid auction house item (`idea.star`: the price graph in its details) and two lines first in its why
 (the bar it beats, the item's steady price). Nothing kept: the window says so honestly and why (the bar; how many
 ideas only miss because a price is too new). The revision moves when any idea changes (`X.Signature` of all).

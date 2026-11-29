@@ -392,7 +392,8 @@ function X.Items(idea, parts, source, scale)
 		local part = parts[i]
 		local info = part.v.info
 		idea.items[#idea.items + 1] = { item = part.v.item, n = part.per * (scale or 1), each = part.v.each,
-			source = part.v.source or source, age = part.v.source == "ah" and info and info.seen or nil }
+			source = part.v.source or source, age = part.v.source == "ah" and info and info.seen or nil,
+			vendor = part.v.vendor } -- (what a vendor pays: the part of an AH price that's sure anyway)
 	end
 end
 
@@ -1583,7 +1584,9 @@ end
 
 -- Which ideas are worth your time: an hourly one bringing at least the bar's hour, a one-off at least its
 -- once, either with at least X.WORTH_SOLID of its money on solid prices (coin and vendors are; an auction
--- house price is when steady for X.WORTH_DAYS days); never quests (playing normally) nor selling the bags
+-- house price is when steady for X.WORTH_DAYS days; of one that isn't yet, what a vendor pays for the item
+-- still is), or with its solid money alone reaching the bar (an AH price newer than that never hides an
+-- idea its vendor prices make worth it); never quests (playing normally) nor selling the bags
 -- (their tab). Each kept one gets its main auction house item (star: its price graph in the details) and a
 -- line saying why it's worth it. Returns the kept ones and what was left out: { n, young (left out only
 -- because a price is too new), bar }.
@@ -1603,12 +1606,18 @@ function X.Worth(job)
 						star, starWorth, starInfo = it.item, worth, info
 					end
 				else
-					loose = loose + worth
+					loose = loose + math.max(0, worth - (it.n or 1) * (it.vendor or 0))
 					young = young or (type(info) == "table" and (info.days or 0) < X.WORTH_DAYS)
 				end
 			end
 		end
 		local solidEnough = money and money > 0 and (money - loose) / money >= X.WORTH_SOLID
+		if money and not solidEnough then -- (the solid part alone reaches the bar: worth it all the same)
+			local solidMoney = money - loose
+			if idea.perHour and solidMoney >= bar.hour or not idea.perHour and idea.once and solidMoney >= bar.once then
+				solidEnough = true
+			end
+		end
 		if X.NOT_LISTED[idea.kind] or not (money and enough and solidEnough) then
 			hidden.n = hidden.n + 1
 			if money and enough and not solidEnough and young then
