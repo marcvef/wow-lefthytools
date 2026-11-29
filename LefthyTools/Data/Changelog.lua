@@ -698,5 +698,8 @@ ns.CHANGELOG = {
 	{ id = 230, module = "chronicle",
 		en = { "Chronicle: friends' missing days", "If a friend's journal lacked days they had played (Compare showed flat distance and level for the last days), it's now asked for again from the start, at most every 6 hours per friend." },
 		de = { "Chronicle: fehlende Tage von Freunden", "Fehlten im Journal eines Freundes Tage, die er gespielt hat (Compare zeigte für die letzten Tage flache Distanz und Level), wird es jetzt von vorn neu angefragt, höchstens alle 6 Stunden pro Freund." } },
+	{ id = 231, module = "whypoor",
+		en = { "WhyPoor?: + to watch", "Each result in the Stocks search and its suggestion list has a small + that adds the item to your watch list." },
+		de = { "WhyPoor?: + zum Beobachten", "Jedes Ergebnis der Stocks-Suche und ihrer Vorschlagsliste hat ein kleines +, das das Item zu deiner Watchlist hinzufügt." } },
 	-- New entries go here, at the end.
 }

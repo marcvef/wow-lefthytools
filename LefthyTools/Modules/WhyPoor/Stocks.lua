@@ -632,6 +632,28 @@ end
 -- The dropdown
 ---------------------------------------------------------------------------
 
+-- A small "+" button on a result (the dropdown's rows, the search results): adds the row's item to the watch list.
+-- Its own click (the row's click, the item's details, isn't triggered); hidden once the item is watched.
+function St.NewPlus(parent, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(16, 16)
+	b.Text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	b.Text:SetAllPoints()
+	b.Text:SetText("+")
+	b:SetScript("OnClick", onClick)
+	b:SetScript("OnEnter", function(self)
+		self.Text:SetTextColor(1, 1, 1)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L["Add to watch list"], 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function(self)
+		self.Text:SetTextColor(1, 0.82, 0)
+		GameTooltip:Hide()
+	end)
+	return b
+end
+
 -- Under the box, on the window (its left at the box's, St.DROP_W wide, MAX rows: within the window), above the
 -- rest (the strata of our popup lists). A click elsewhere closes it (GLOBAL_MOUSE_DOWN, only while it's open), so
 -- does the window hiding.
@@ -659,8 +681,13 @@ function St.NewDrop(box)
 		r.Icon = r:CreateTexture(nil, "ARTWORK")
 		r.Icon:SetSize(16, 16)
 		r.Icon:SetPoint("LEFT", 2, 0)
+		r.Plus = St.NewPlus(r, function(self)
+			St.Watch(self:GetParent().item)
+			St.LayDrop()
+		end)
+		r.Plus:SetPoint("RIGHT", -3, 0)
 		r.Right = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		r.Right:SetPoint("RIGHT", -4, 0)
+		r.Right:SetPoint("RIGHT", r.Plus, "LEFT", -2, 0)
 		r.Right:SetJustifyH("RIGHT")
 		r.Name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		r.Name:SetPoint("LEFT", r.Icon, "RIGHT", 5, 0)
@@ -717,6 +744,8 @@ function St.LayDrop()
 	for i, r in ipairs(d.rows) do
 		local c = list[i]
 		if c then
+			r.item = c.item
+			r.Plus:SetShown(not c.watched and not St.Watched(c.item))
 			r.Icon:SetTexture(Wn.ItemIcon(c.item))
 			r.Name:SetText(St.Marked(c.item, c.at, c.len))
 			local low = St.Low(c.item)
@@ -1000,6 +1029,14 @@ function T.Fill(row, e)
 	for _, dot in ipairs(row.Dots) do
 		dot:Hide()
 	end
+	if not row.Plus then
+		row.Plus = St.NewPlus(row, function(self)
+			St.Watch(self:GetParent().plusItem)
+		end)
+		row.Plus:SetPoint("BOTTOMRIGHT", -4, 3)
+	end
+	row.plusItem = e.item
+	row.Plus:SetShown(St.query ~= "" and not St.Watched(e.item))
 end
 
 function T.Key(e)

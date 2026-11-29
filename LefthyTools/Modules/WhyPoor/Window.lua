@@ -343,6 +343,9 @@ local DOT_COLORS = { high = { 3, 0.3, 0.85, 0.3 }, medium = { 2, 1, 0.82, 0 }, l
 function Wn.FillRow(row, e)
 	local state = Wn.state
 	local T = Wn.EXTRA[state.tab]
+	if row.Plus then
+		row.Plus:Hide() -- (the Stocks search shows it again in its T.Fill)
+	end
 	if T then
 		T.Fill(row, e)
 	elseif state.tab == "bags" then

@@ -857,6 +857,9 @@ list of items and their price on this realm's and faction's auction house over t
     from the name index (below); "anywhere" ones come from the full search once it's done (0.2 s after the last
     key), added at the end. An item link or `#1234`: that item. While the index isn't complete the dropdown
     suggests from what's there and says "still reading names..." in grey at its bottom.
+  - *The "+" button* (`St.NewPlus`): a small "+" at the right of each suggestion row and at the bottom right of each
+    search result row (`T.Fill`; the rows are shared with the other tabs, so `Wn.FillRow` hides it first). It has its
+    own click (`St.Watch`, the row's pick isn't triggered) and is hidden once the item is watched.
   - *Keyboard*: Up/Down move the mark (Down from none: the first, past the last: the first again; Up from the
     first: none), Enter or Tab picks the marked one; Tab with none marked picks the first; Enter with none marked
     closes the dropdown and runs the full search at once (the list: every match). Escape closes the dropdown, a
