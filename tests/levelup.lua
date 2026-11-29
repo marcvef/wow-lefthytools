@@ -67,7 +67,7 @@ do
 	check(unlocks:find("+1 talent point", 1, true) and unlocks:find("Class quest: Poisons", 1, true)
 		and unlocks:find("New dungeons: Shadowfang Keep", 1, true), "talent point, the rogue's poison quest and the new dungeon, got " .. unlocks)
 	check(W.Took:IsShown() and W.Took:GetText():find("Level 19 took", 1, true), "how long level 19 took (Chronicle)")
-	check(TDB.levelUps["Lefthy-Realmy"].level == 20 and TDB.levelUps["Lefthy-Realmy"].stats[5] == 1, "the gains are kept for the preview")
+	check(TDB.levelUps["Lefthy-"].level == 20 and TDB.levelUps["Lefthy-"].stats[5] == 1, "the gains are kept for the preview (no realm in the key)")
 	local inList = false
 	for _, name in ipairs(UISpecialFrames) do if name == "LefthyToolsLevelUpFrame" then inList = true end end
 	check(inList, "Escape closes it")

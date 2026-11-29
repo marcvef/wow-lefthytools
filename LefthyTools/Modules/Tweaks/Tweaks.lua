@@ -41,10 +41,10 @@ local M = LT:NewModule("tweaks", {
 		afkScreen = true,      -- AFK.lua
 		afkSpin = true,
 		levelUp = true,        -- LevelUp.lua
-		levelUps = {},         -- "Name-Realm" -> the last level-up's gains (the preview shows them)
+		levelUps = {},         -- "Name-" -> the last level-up's gains (the preview shows them)
 		cinematicFlights = true, -- Flight.lua
 		flightPointMap = true, -- FlightPoints.lua: flight points on zone maps, whether you have them
-		flightPointsKnown = {}, -- "Name-Realm" -> { nodes = { [nodeID] = true }, checked = { [continent] = true } }
+		flightPointsKnown = {}, -- "Name-" -> { nodes = { [nodeID] = true }, checked = { [continent] = true } }
 		flightPointsCheck = {}, -- FlightPoints.lua: the last check of the game's map data at a flight master
 		flightFriends = true,  -- Beacon friends in the top bar
 		flightHide = "all",    -- "all": the whole interface | "chosen": the elements in flightGroups
@@ -69,6 +69,48 @@ function M:OnInitialize()
 		mirage.afkScreen, mirage.afkSpin, mirage.afkSpinning = nil, nil, nil
 	end
 	lastDotSize = self.db.comboDotSize -- (so the slider's first move after login shows the dots too)
+	M.MergeRealmKeys(self.db)
+end
+
+-- Keys saved with a realm ("Anna-CAMWOW EU1 Realm 2 PvE", before the game stopped naming it) merged
+-- into the realm-less one ("Anna-"): the flight points known (both sets, both continents' checks), the
+-- last level-up (the higher level's). Once; nothing left to do the next time.
+function M.MergeRealmKeys(db)
+	local function Keyed(t) -- (the keys first: the loops add keys)
+		local keys = {}
+		for key in pairs(t) do
+			keys[#keys + 1] = key
+		end
+		return keys
+	end
+	local points = type(db.flightPointsKnown) == "table" and db.flightPointsKnown or {}
+	for _, key in ipairs(Keyed(points)) do
+		local to, old = LT.NoRealm(key), points[key]
+		if to ~= key then
+			points[key] = nil
+			if type(old) == "table" then
+				local into = type(points[to]) == "table" and points[to] or {}
+				points[to] = into
+				for _, part in ipairs({ "nodes", "checked" }) do
+					into[part] = type(into[part]) == "table" and into[part] or {}
+					for k, v in pairs(type(old[part]) == "table" and old[part] or {}) do
+						into[part][k] = into[part][k] or v
+					end
+				end
+			end
+		end
+	end
+	local ups = type(db.levelUps) == "table" and db.levelUps or {}
+	for _, key in ipairs(Keyed(ups)) do
+		local to, old = LT.NoRealm(key), ups[key]
+		if to ~= key then
+			ups[key] = nil
+			local have = ups[to]
+			if type(old) == "table" and (type(have) ~= "table" or (tonumber(old.level) or 0) > (tonumber(have.level) or 0)) then
+				ups[to] = old
+			end
+		end
+	end
 end
 
 ---------------------------------------------------------------------------

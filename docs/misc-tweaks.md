@@ -606,7 +606,7 @@ strata, a child of UIParent) shows:
 - It counts as an open window (`LT.Window.Register`): a cinematic flight pauses for it, Mirage
   keeps the interface up.
 
-The last real gains are kept per character (`levelUps["Name-Realm"]`); `/levelup`, the *Preview*
+The last real gains are kept per character (`levelUps["Name-"]`: no realm, Core.lua's Realms; keys saved with one are merged once, `M.MergeRealmKeys`); `/levelup`, the *Preview*
 button and `/lefthy tweaks levelup test` show the window for the current level with them ("Your
 last level-up, once more" in the corner), or with example gains (said in the corner) when the
 last level-up was to another level. They list every spell of the level, known ones greyed out.
@@ -764,7 +764,7 @@ on continent maps too; before a flight master nothing or every point faded, so t
   too) the nodes of `C_TaxiMap.GetAllTaxiNodes(GetTaxiMapID())` in state Current or Reachable are known, and the
   continents of those nodes are sure from then on. Unreachable ones aren't learned: Blizzard's flight map hides
   them (FM_FlightPathDataProvider), so they may be ones you don't know (a known one cut off from your network shows
-  as not discovered then). Kept per character: `flightPointsKnown["Name-Realm"] = { nodes = { [nodeID] = true },
+  as not discovered then). Kept per character: `flightPointsKnown["Name-"] = { nodes = { [nodeID] = true },
   checked = { [continent] = true } }`.
 - **The other continent from the same visit** (`Calibrate`): the game's own map data
   (`C_TaxiMap.GetTaxiNodesForMap(mapID)`'s `isUndiscovered`, asked on the continent's map and its zones,

@@ -85,8 +85,9 @@ do
 	pins = Shown()
 	check(Count(pins) == 3 and Plain(pins[2]) and Glowing(pins[4]) and Glowing(pins[79]),
 		"after the flight master: the one you have plain, the others (the unreachable one too) on a glow")
-	local mine = TDB.flightPointsKnown["Lefthy-Realmy"]
-	check(mine and mine.nodes[2] and not mine.nodes[4] and mine.checked[0] and not mine.checked[1], "kept for this character, per continent")
+	local mine = TDB.flightPointsKnown["Lefthy-"]
+	check(mine and mine.nodes[2] and not mine.nodes[4] and mine.checked[0] and not mine.checked[1] and not TDB.flightPointsKnown["Lefthy-Realmy"],
+		"kept for this character (without the realm the game named), per continent")
 	check(Tip(pins[2]).lines[1] == "You have this flight point.", "hover one you have: says so")
 	tip = Tip(pins[4])
 	check(tip.lines[1] == "A flight point you haven't discovered yet" and tip.lines[2] == "Talk to its flight master to discover it.",
@@ -157,6 +158,33 @@ do
 	MAPS[9001], MAP_NAMES[9001], MAP_TYPES[9001], MAP_PARENTS[9001] = nil, nil, nil, nil
 	FP.Forget()
 	TDB.flightPointsKnown, TDB.flightPointsCheck = {}, {}
+end
+
+-- Saved before the game stopped naming the realm: merged into the realm-less key, once.
+do
+	local M = LT:GetModule("tweaks")
+	local db = {
+		flightPointsKnown = {
+			["Anna-CAMWOW EU1 Realm 2 PvE"] = { nodes = { [2] = true, [4] = true }, checked = { [0] = true } },
+			["Anna-"] = { nodes = { [26] = true }, checked = { [1] = true } },
+			["Bob-Some Realm"] = { nodes = { [5] = true }, checked = {} },
+			["Cid-Old Realm"] = "broken",
+		},
+		levelUps = {
+			["Anna-CAMWOW EU1 Realm 2 PvE"] = { level = 38 },
+			["Anna-"] = { level = 39 },
+			["Bob-Some Realm"] = { level = 12 },
+		},
+	}
+	M.MergeRealmKeys(db)
+	local anna, bob = db.flightPointsKnown["Anna-"], db.flightPointsKnown["Bob-"]
+	check(anna.nodes[2] and anna.nodes[4] and anna.nodes[26] and anna.checked[0] and anna.checked[1]
+		and bob and bob.nodes[5] and db.flightPointsKnown["Anna-CAMWOW EU1 Realm 2 PvE"] == nil and db.flightPointsKnown["Cid-Old Realm"] == nil,
+		"flight points saved under a realm: merged into the realm-less key, both continents")
+	check(db.levelUps["Anna-"].level == 39 and db.levelUps["Bob-"].level == 12 and db.levelUps["Bob-Some Realm"] == nil,
+		"the last level-up: the newer one kept")
+	M.MergeRealmKeys(db)
+	check(db.flightPointsKnown["Anna-"] == anna and anna.nodes[26], "a second time: nothing changes")
 end
 
 -- The data: every point a character can discover, on a continent, with a side and a name.

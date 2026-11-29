@@ -1214,7 +1214,9 @@ function B.PrintStatus()
 				or "no position (dungeon, raid or not sharing)", StatusWords(peer),
 			peer.version or "0.3.0 or older"))
 	end
-	M:Print(string.format("  you (%s, %s), LefthyTools %s", GetRealmName() or "?", UnitFactionGroup("player") or "?", LT.version))
+	local realm = LT.Value(GetRealmName) -- (Forever names none since 2026-11-20: Core.lua, Realms)
+	realm = (type(realm) == "string" and realm ~= "") and (realm .. ", ") or ""
+	M:Print(string.format("  you (%s%s), LefthyTools %s", realm, UnitFactionGroup("player") or "?", LT.version))
 	for gameAccountID, version in pairs(otherVersion) do
 		local info = C_BattleNet.GetGameAccountInfoByID(gameAccountID)
 		M:Print(string.format("  %s runs another LefthyTools version (Beacon %s, you have %s): update both to the same version.",

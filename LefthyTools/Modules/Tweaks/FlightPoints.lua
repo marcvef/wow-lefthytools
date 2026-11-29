@@ -17,7 +17,7 @@ local view = Overlay.view
 -- Which ones you know: the flight master's map shows them (C_TaxiMap.GetAllTaxiNodes at
 -- TAXIMAP_OPENED, which a new flight point opens too): the node you're at (Current) and the ones
 -- you can fly to (Reachable). Unreachable ones are left out: Blizzard's flight map hides them, so
--- they may be ones you don't know. Kept per character in M.db.flightPointsKnown["Name-Realm"] =
+-- they may be ones you don't know. Kept per character in M.db.flightPointsKnown["Name-"] (no realm: Tweaks.lua merges older keys) =
 -- { nodes = { [nodeID] = true }, checked = { [continent] = true } }. On a continent not checked yet a
 -- point not known to be yours is "unsure" (faded): nobody knows whether you have it.
 --
@@ -52,7 +52,7 @@ ns.FlightPoints = FlightPoints
 ---------------------------------------------------------------------------
 
 local function CharKey()
-	return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+	return (UnitName("player") or "?") .. "-" .. LT.REALM -- (no realm: Core.lua, Realms)
 end
 
 local function Mine()

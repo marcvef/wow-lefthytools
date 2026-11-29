@@ -59,7 +59,7 @@ end
 local InCombat = ns.TweakUtil.InCombat -- Tweaks.lua
 
 local function CharKey()
-	return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+	return (UnitName("player") or "?") .. "-" .. LT.REALM -- (no realm: Core.lua, Realms)
 end
 
 -- The highest level to browse to: Forever's cap (60, the class spell data's end), or yours if higher.

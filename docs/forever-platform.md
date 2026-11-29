@@ -24,6 +24,14 @@ Facts verified against client builds 1.60.1.70009 and 1.60.1.70170.
   (`wow_classic_beta`, `WowB.exe`). The installer finds either by `.build.info` (docs/architecture.md),
   and LefthyTools tells them apart in game with `IsBetaBuild()` / `IsTestBuild()` /
   `IsPublicTestClient()` (`LT.WhichWorld`).
+- **Realms don't exist for addons:** one server per region and ruleset (Normal, PvP, RP, RP-PvP, Hardcore),
+  its sub-realms ("CAMWOW EU1 Realm 2 PvE") hidden and sharing one auction house per faction (plus the neutral
+  one). Since the server hotfix of 2026-11-20 (against layer-hopping addons) `GetRealmName()` and
+  `GetNormalizedRealmName()` answer `""`, `GetRealmID()` 0, Battle.net's realm fields too; `UnitFullName`'s
+  second return is the surname, not a realm; player GUIDs still carry a server number (`Player-1234-...`).
+  So no LefthyTools key holds a realm (`LT.REALM = ""`, `LT.NoRealm` in Core.lua); data saved with one before
+  is merged into the realm-less key. The ruleset is reportedly readable with
+  `C_GameRules.IsGameRuleActive(Enum.GameRule.PvPRuleset / RPRuleset / HardcoreRuleset)` (WhyPoor?'s houses).
 - **Addon profiler:** `C_AddOnProfiler` (retail's) is there in 1.60.1.70938: `GetAddOnMetric(name, metric)`,
   `GetOverallMetric`, `GetApplicationMetric`, `Enum.AddOnProfilerMetric` (`RecentAverageTime` = the last 60
   frames, `LastTime`, `CountTimeOver50Ms`...), always on, no `scriptProfile` or `/reload`. `/lefthy perf`

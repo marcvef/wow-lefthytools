@@ -69,12 +69,18 @@ end
 -- What a report says
 ---------------------------------------------------------------------------
 
--- The sender's side in one line: build, client, language, realm, faction, level and class.
+-- "Realm, " when the game names one (Forever hasn't since 2026-11-20: Core.lua, Realms), else "".
+local function RealmPart()
+	local realm = LT.Value(GetRealmName)
+	return (type(realm) == "string" and realm ~= "") and (realm .. ", ") or ""
+end
+
+-- The sender's side in one line: build, client, language, realm (if named), faction, level and class.
 local function Context()
 	local version, build = GetBuildInfo()
 	local _, classFile = UnitClass("player")
-	return ("LefthyTools %s (files %s), WoW %s.%s, %s, %s, %s, level %s %s"):format(LT.version, LT.FILES or "?",
-		tostring(version), tostring(build), GetLocale(), GetRealmName() or "?", UnitFactionGroup("player") or "?",
+	return ("LefthyTools %s (files %s), WoW %s.%s, %s, %s%s, level %s %s"):format(LT.version, LT.FILES or "?",
+		tostring(version), tostring(build), GetLocale(), RealmPart(), UnitFactionGroup("player") or "?",
 		tostring(UnitLevel("player") or "?"), classFile or "?")
 end
 
@@ -687,7 +693,7 @@ local function OnLinkClicked(link)
 		local guid, mine = link:match("^trade:(Player%-[%w%-]+)") or "?", UnitGUID("player")
 		local shouldOpen = guid ~= mine and ServerID(guid) ~= nil and ServerID(guid) == ServerID(mine)
 		click.linker = Linker(guid)
-		click.me = ("%s, %s%s%s"):format(GetRealmName() or "?", UnitFactionGroup("player") or "?",
+		click.me = ("%s%s%s%s"):format(RealmPart(), UnitFactionGroup("player") or "?",
 			InCombatLockdown() and ", in combat" or "", (IsModifiedClick and IsModifiedClick()) and ", a modified click" or "")
 		watching = { events = {} }
 		for _, event in ipairs(WATCH_EVENTS) do
