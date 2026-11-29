@@ -1059,6 +1059,67 @@ local function TipLines(npc)
 	return lines
 end
 
+-- Quest items an NPC drops for my quests: { npc = { { quest, name } } } from the item objectives of my
+-- log (Q.LogObjectives) whose data names the NPC among the item's sources. Made once per key (data,
+-- progress, log size); the counts are read fresh at a hover, for those few quests only.
+local dropIndex, dropKey = {}, nil
+
+local function DropIndex(key)
+	if dropKey == key then
+		return dropIndex
+	end
+	dropKey, dropIndex = key, {}
+	local log = C_QuestLog
+	local n = log and log.GetNumQuestLogEntries and LT.Value(log.GetNumQuestLogEntries)
+	for i = 1, type(n) == "number" and n or 0 do
+		local info = LT.Value(log.GetInfo, i)
+		local id = type(info) == "table" and not info.isHeader and info.questID
+		if type(id) == "number" and LT.Readable(id) then
+			for _, o in ipairs(Q.LogObjectives(id)) do
+				local d = o.data
+				if o.kind == "item" and o.need and d and d.kind == "item" and type(d.sources) == "table" then
+					for _, src in ipairs(d.sources) do
+						if src.kind == "npc" and type(src.id) == "number" then
+							local list = dropIndex[src.id] or {}
+							dropIndex[src.id] = list
+							list[#list + 1] = { quest = id, name = o.name }
+						end
+					end
+				end
+			end
+		end
+	end
+	return dropIndex
+end
+
+-- "Lodestar: 3/8 Linen Scrap" for each item of my quests this NPC drops that I still need (fresh counts).
+local function DropLines(npc, key)
+	local out = {}
+	local entries = DropIndex(key)[npc]
+	if not entries then
+		return out
+	end
+	local objectives = {}
+	for _, e in ipairs(entries) do
+		local list = objectives[e.quest]
+		if not list then
+			list = Q.LogObjectives(e.quest)
+			objectives[e.quest] = list
+		end
+		for _, o in ipairs(list) do
+			if o.kind == "item" and o.name == e.name and o.need and not o.done and (o.have or 0) < o.need then
+				if #out >= TIP_MAX then
+					out[#out + 1] = { L["Lodestar: and %d more"]:format(1), 0.6, 0.6, 0.6 }
+					return out
+				end
+				out[#out + 1] = { L["Lodestar: %d/%d %s"]:format(o.have or 0, o.need, o.name), 0.55, 0.85, 0.55 }
+				break
+			end
+		end
+	end
+	return out
+end
+
 -- The data for the tooltips (setting tooltips): loaded once, a few seconds after the loading screen,
 -- out of a fight (in one: a few seconds after it), never at a hover; nothing when the data add-on
 -- isn't installed (Q.HasData). Then Data.lua's NPC index is made a moment later, also not at a
@@ -1124,6 +1185,12 @@ local function OnUnitTooltip(tooltip, data)
 	end
 	for _, line in ipairs(TipLines(npc)) do
 		tooltip:AddLine(line[1], line[2], line[3], line[4])
+	end
+	if Q.LogObjectives and Q.GiverQuests then
+		local _, inLog = C_QuestLog.GetNumQuestLogEntries()
+		for _, line in ipairs(DropLines(npc, tostring(Q.dataGen) .. ":" .. tostring(Q.progressGen) .. ":" .. tostring(inLog))) do
+			tooltip:AddLine(line[1], line[2], line[3], line[4])
+		end
 	end
 end
 

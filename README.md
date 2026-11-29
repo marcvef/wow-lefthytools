@@ -587,7 +587,7 @@ nothing to do.
 level and the XP it gives (the game only says so once you've accepted it), and in a chain which part
 it is, the steps around it and what it leads to, with a button to open it in Lodestar. Your quest
 log shows each chain quest's step ("2/4") with the chain in its tooltip; Alt-click a quest there
-to open it in Lodestar. A quest giver's tooltip says what they start and take back for you.
+to open it in Lodestar. A quest giver's tooltip says what they start and take back for you; a mob's says which quest items it drops that you still need ("2/5 Wolf Pelts").
 
 **Quest items.** A quest item's tooltip (bags, the bank, chat links) says which quest it's for and
 where that stands: in your log with your progress, not taken yet, or done. When no quest needs it

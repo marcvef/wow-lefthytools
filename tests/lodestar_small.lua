@@ -575,6 +575,35 @@ do
 	check(Has(Hover(908), "Lodestar: starts [25] Later Wolves at level 22"), "a quest for later: from which level")
 	check(Has(Hover(904), "Lodestar: starts [32] Far Too Hard at level 30") and #Hover(900) == 0 and #Hover(901) == 0,
 		"too high a level: from which; done: nothing")
+	-- Quest items the NPC drops for a quest in my log: collected/needed and the item's name, fresh counts.
+	local keptLog = QUESTS
+	Log({ 9002 })
+	local inLog = true
+	for _, q in ipairs(QUESTS) do
+		for _, o in ipairs(q.objectives) do o.type = "item" end
+	end
+	check(inLog, "(quest 9002 is in the test log)")
+	Replace("Objectives", function(id)
+		if id ~= 9002 then return {} end
+		return { { kind = "item", id = 750, name = "Wolf Pelts", count = 5, sources = {
+			{ kind = "npc", id = 299, name = "Young Wolf", chance = 40, points = {} } } },
+			{ kind = "item", id = 751, name = "Candles", count = 3, sources = {
+			{ kind = "npc", id = 301, name = "Kobold Vermin", chance = 50, points = {} } } } }
+	end)
+	Q.dataGen = (Q.dataGen or 0) + 1
+	check(Has(Hover(299), "Lodestar: 2/5 Wolf Pelts"), "a mob that drops a quest item: collected/needed and its name")
+	check(#Hover(301) == 0, "an item already complete: no line")
+	check(#Hover(300) == 0, "a mob that drops none of them: nothing")
+	for _, q in ipairs(QUESTS) do
+		if q.id == 9002 then q.objectives[1].text = "Wolf Pelts: 4/5" end
+	end
+	Fire("QUEST_LOG_UPDATE")
+	Q.progressGen = (Q.progressGen or 0) + 1
+	check(Has(Hover(299), "Lodestar: 4/5 Wolf Pelts"), "the count follows the log")
+	PutBack("Objectives")
+	QUESTS = keptLog
+	Q.dataGen = (Q.dataGen or 0) + 1
+	Q.progressGen = (Q.progressGen or 0) + 1
 	local asks = giverAsks
 	Hover(902)
 	check(giverAsks == asks, "the same NPC again: its lines kept (a table lookup)")

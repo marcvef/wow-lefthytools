@@ -499,7 +499,7 @@ so the order they load in doesn't matter for the table; `Q.module` is the module
 |---|---|---|
 | `keepPlace` | true | the small window opens where it was left; off: right of the middle |
 | `followLog` | true | while the small window is open, a quest opened in the quest log (or clicked in the objective tracker) becomes its "Now" |
-| `tooltips` | true | "Lodestar: starts ..." lines in NPC tooltips (below); the data loads a few seconds after the loading screen for them |
+| `tooltips` | true | "Lodestar: starts ..." lines and the quest items a mob drops ("2/5 Wolf Pelts") in NPC tooltips (below); the data loads a few seconds after the loading screen for them |
 | `itemTooltips` | true | quest items: "Lodestar: for <quest> ..." in item tooltips, the sorted bags' mark (Quest items); the data loads for it as for `tooltips` |
 | `itemTooltipsLow` | false | quest items' tooltips also list quests not taken yet that are grey for me (Quest items) |
 | `friends` | true | friends' progress in the windows (`Q.Friends`) |
@@ -600,6 +600,10 @@ then "and N more". An NPC's lines are made the first time and kept until `Q.data
 data: with the setting on, it loads once, 5 s after the first loading screen (or after the module
 or the setting is switched on), out of a fight (in one: a few seconds after it), only when the data
 add-on is installed (`Q.HasData`), and Data.lua's NPC index a second later (`Q.GiverQuests(0)`).
+Also, per item objective of my log that the NPC drops (the data's `sources`, at most the item's 3 likeliest
+sources) and I still need: "Lodestar: 2/5 Wolf Pelts" in green (at most 4, kept with the lines above); which
+quest and item an NPC belongs to is indexed per `Q.dataGen`/`Q.progressGen`/log size, the counts are read
+from the log at each hover, for those few quests only.
 Before that (or without Data.lua's `Q.GiverQuests`) the tooltips get nothing. Objects: the game's
 object tooltips carry no ID (Questie's findings on Forever), so they get nothing.
 

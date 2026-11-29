@@ -701,5 +701,8 @@ ns.CHANGELOG = {
 	{ id = 231, module = "whypoor",
 		en = { "WhyPoor?: + and - to watch", "Each result in the Stocks search and its suggestion list has a small + that adds the item to your watch list, or a - that removes it when it is watched already." },
 		de = { "WhyPoor?: + und - zum Beobachten", "Jedes Ergebnis der Stocks-Suche und ihrer Vorschlagsliste hat ein kleines +, das das Item zu deiner Watchlist hinzufügt, bzw. ein -, das es entfernt, wenn es schon beobachtet wird." } },
+	{ id = 232, module = "lodestar",
+		en = { "Lodestar: quest items in NPC tooltips", "Hover a mob that drops an item for a quest in your log and its tooltip shows how many you have of how many you need, and the item's name. Part of the \"Quest lines in NPC tooltips\" setting." },
+		de = { "Lodestar: Questitems im NPC-Tooltip", "Wenn du mit der Maus über ein Mob fährst, das ein Item für eine Quest in deinem Questlog droppt, zeigt sein Tooltip, wie viele du davon hast und wie viele du brauchst, samt Itemname. Gehört zur Einstellung \"Quest lines in NPC tooltips\"." } },
 	-- New entries go here, at the end.
 }
