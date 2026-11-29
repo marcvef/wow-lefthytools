@@ -8,7 +8,7 @@ local L = ns.L
 -- docs/whypoor.md has the parts and how they fit together.
 --
 -- Its own saved table (LefthyToolsWhyPoorDB, account-wide; Core/Core.lua stamps its world):
---   prices = { ... }   Prices.lua: auction house prices, per realm and faction, with their history
+--   prices = { ... }   Prices.lua: auction house prices, per ruleset and faction (no realm), with their history
 --   goal = { ... }     Goal.lua: the money goal (the mount), per character
 --   ui = { ... }       Chart.lua: the big chart's and the dashboard's place, size and choices (chart,
 --                      dashboard = { items, range, ... })

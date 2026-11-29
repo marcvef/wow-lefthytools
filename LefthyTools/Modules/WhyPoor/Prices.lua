@@ -8,8 +8,11 @@ ns.WhyPoor = W
 -- docs/whypoor.md ("Prices") has the contract and the rules each number follows.
 --
 -- Saved in LefthyToolsWhyPoorDB.prices (W.DB().prices), account-wide:
---   houses[<realm>-<faction>] = {          each auction house its own (a neutral one: <realm>-Neutral)
---     scan = t,                            the last full scan read here
+--   houses[<ruleset>-<faction>] = {        each auction house its own (a neutral one: <ruleset>-Neutral); no realm
+--                                          (LT.REALM: Forever's sub-realms share one), the ruleset "" on a normal
+--                                          server ("-Horde"), else PvP, RP, RPPvP, Hardcore (P.Ruleset). Houses
+--                                          saved under a realm before ("<realm>-Horde") are merged in once (P.MergeOld)
+--     scan = t,                          the last full scan read here
 --     items[item] = "<seen>,<low>,<qty>;<day>,<low>,<qty>;..."   the last scan that covered it (low empty: none
 --                                          listed), then each day's lowest for one and how many (newest first,
 --                                          DAYS at most); numbers in base 36, days = time() / 86400
@@ -218,12 +221,46 @@ function P.Saved()
 	return db and type(db.prices) == "table" and db.prices or nil
 end
 
--- This realm's and faction's auction house: "<realm>-<faction>" (nil: unknown yet).
+-- The ruleset's part of a house key: Forever's sub-realms of one ruleset (normal, PvP, RP, RP-PvP, hardcore) share
+-- their auction houses, each ruleset is a server of its own. "" on a normal server (the key builds since the game
+-- stopped naming the realm use: "-Horde"), else "PvP", "RP", "RPPvP" (both rules), "Hardcore". Asked of the game once
+-- a session (it doesn't change while logged in); a rule the game doesn't know, an error, a secret: not active.
+P.RULE_ENUMS = { pvp = "PvPRuleset", rp = "RPRuleset", hardcore = "HardcoreRuleset" }
+
+function P.RuleActive(name)
+	local G = C_GameRules
+	local rule = type(Enum) == "table" and type(Enum.GameRule) == "table" and Enum.GameRule[name] or nil
+	if not (type(G) == "table" and type(G.IsGameRuleActive) == "function" and rule ~= nil) then
+		return false
+	end
+	local ok, on = pcall(G.IsGameRuleActive, rule)
+	return ok and not issecret(on) and on == true
+end
+
+function P.Ruleset()
+	if P.ruleset == nil then
+		local E = P.RULE_ENUMS
+		local hardcore = P.RuleActive(E.hardcore)
+		if not hardcore and type(C_GameRules) == "table" and type(C_GameRules.IsHardcoreActive) == "function" then
+			local ok, on = pcall(C_GameRules.IsHardcoreActive)
+			hardcore = ok and not issecret(on) and on == true
+		end
+		local pvp, rp = P.RuleActive(E.pvp), P.RuleActive(E.rp)
+		P.ruleset = hardcore and "Hardcore" or (pvp and rp and "RPPvP") or (pvp and "PvP") or (rp and "RP") or ""
+	end
+	return P.ruleset
+end
+
+-- A house's key on this server: LT.REALM (none), the ruleset, the faction ("Horde", "Alliance", "Neutral").
+function P.HouseKey(faction)
+	return LT.REALM .. P.Ruleset() .. "-" .. faction
+end
+
+-- My faction's auction house: "<ruleset>-<faction>" (nil: the faction isn't known yet).
 function P.HomeKey()
-	local realm = Text(LT.Value(GetRealmName))
 	local faction = Text(LT.Value(UnitFactionGroup, "player"))
-	if realm and faction and faction ~= "" then
-		return realm .. "-" .. faction
+	if faction and faction ~= "" then
+		return P.HouseKey(faction)
 	end
 end
 
@@ -254,8 +291,7 @@ function P.FindHouse()
 			break
 		end
 		if NEUTRAL[map] then
-			local realm = Text(LT.Value(GetRealmName))
-			key = realm and realm .. "-Neutral" or nil
+			key = P.HouseKey("Neutral")
 			break
 		end
 		local info = LT.Value(C_Map.GetMapInfo, map)
@@ -440,7 +476,7 @@ function P.FriendEntry(h, item)
 		at = N36(g), name = name }
 end
 
--- The contract's P.Get: this realm's and faction's auction house.
+-- The contract's P.Get: my faction's auction house (P.HomeKey).
 function P.Get(item)
 	local key = P.HomeKey()
 	local h = key and P.Saved() and P.Saved().houses[key]
@@ -1186,7 +1222,7 @@ end
 
 -- An outcome of mine: sold (true) or expired (false), counted once.
 function P.Outcome(house, item, sold)
-	local h = P.House(house)
+	local h = P.House(P.NewKey(house)) -- (an auction posted under a realm's key: its house without it)
 	if h and item then
 		h.own[item] = P.AddDays(h.own[item], P.Today(), sold and 1 or 0, sold and 0 or 1)
 		P.Changed()
@@ -1283,7 +1319,7 @@ end
 ---------------------------------------------------------------------------
 
 -- A table's keys (one pass, no work per key): what's gone over across frames, as others may add keys meanwhile.
--- An item's history on this realm's and faction's auction house, for a graph: { { day, low, qty }, ... } the
+-- An item's history on my faction's auction house, for a graph: { { day, low, qty }, ... } the
 -- oldest first (each day's lowest buyout for one and how many were listed then; days without a scan are
 -- missing), up to DAYS days; then the robust value and whether it jumps around. Empty: never scanned.
 function P.History(item)
@@ -1667,7 +1703,7 @@ function P.LongEntry(key, item)
 	return c[3], c[4]
 end
 
--- The contract's P.Series: an item's prices between from and to (time(); nil: no bound) on this realm's and
+-- The contract's P.Series: an item's prices between from and to (time(); nil: no bound) on my
 -- faction's auction house, oldest first: { { t, price, qty, open, high, low, close }, ... }, and "scan" (every
 -- scan's point: the whole span lies within the watched item's kept scan points, from its oldest on) or "day"
 -- (a point a day: the long daily history, the items entry's daily lows for days it hasn't; price = the day's
@@ -1727,7 +1763,7 @@ function P.SeriesSpan(item)
 	return first, last, long
 end
 
--- Every item with data on this realm's and faction's auction house (mine or a friend's), for the ideas'
+-- Every item with data on my faction's auction house (mine or a friend's), for the ideas'
 -- market pass: a new list each call; nil before the saved table is there.
 function P.Items()
 	local key = P.HomeKey()
@@ -1770,6 +1806,7 @@ function P.PruneJob()
 	local function Seen(text)
 		return type(text) == "string" and N36(text:match("^(%w+),")) or nil
 	end
+	P.MergeOld(saved, Tick) -- (houses saved under a realm: first, so the pruning goes over what they became)
 	local watch = P.WatchSet()
 	for _, key in ipairs(P.Keys(saved.houses)) do
 		local h = saved.houses[key]
@@ -1894,6 +1931,282 @@ function P.PruneLong(h, item, watch, now)
 		h.unwatched[item] = nil
 	end
 	P.Yield()
+end
+
+---------------------------------------------------------------------------
+-- Houses saved under a realm, merged once
+---------------------------------------------------------------------------
+
+-- Until the game stopped naming the realm (about 2026-11-20) a house was "<realm>-<faction>" ("CAMWOW EU1 Realm 2
+-- PvE-Horde"), since then "-<faction>": the same auction house (Forever's sub-realms share it). So an old one is
+-- merged into its key of now when the engine starts (P.PruneJob, before the pruning, over frames) and goes; each
+-- item is taken out of the old house as it's merged, so a stop halfway (a logout) never merges one twice. A realm's
+-- name ends with its ruleset: "PvP" goes to "PvP-<faction>", "RP-PvP" to "RPPvP-", "RP" to "RP-", "Hardcore" to
+-- "Hardcore-", the rest ("PvE", anything unknown) to the normal server's "-<faction>".
+P.FACTIONS = { Horde = true, Alliance = true, Neutral = true }
+P.RULESET_KEYS = { [""] = true, PvP = true, RP = true, RPPvP = true, Hardcore = true }
+
+function P.RulesetOfRealm(realm)
+	local words = {}
+	for w in tostring(realm or ""):lower():gmatch("%w+") do
+		words[#words + 1] = w
+	end
+	local last, before = words[#words] or "", words[#words - 1] or ""
+	if last == "hardcore" then
+		return "Hardcore"
+	elseif last == "rppvp" or (last == "pvp" and (before == "rp" or before == "roleplay")) then
+		return "RPPvP"
+	elseif last == "pvp" then
+		return "PvP"
+	elseif last == "rp" or last == "roleplay" or last == "roleplaying" then
+		return "RP"
+	end
+	return ""
+end
+
+-- A house key of now for an old realm-named one ("CAMWOW EU1 Realm 2 PvE-Horde": "-Horde"); a key of now, or
+-- anything else: itself.
+function P.NewKey(key)
+	if type(key) ~= "string" then
+		return key
+	end
+	local realm, faction = key:match("^(.*)%-(%a+)$")
+	if not (realm and P.FACTIONS[faction]) or P.RULESET_KEYS[realm] then
+		return key
+	end
+	return LT.REALM .. P.RulesetOfRealm(realm) .. "-" .. faction
+end
+
+-- Two newest-first "<day>,<a>,<b>;..." texts (flow, own, sold, friendSold) as one, newest first: every day of
+-- both; a day both have: Both(the target's entry, the old one's) gives its text.
+function P.UnionDays(a, b, Both)
+	if type(b) ~= "string" or b == "" then
+		return a
+	elseif type(a) ~= "string" or a == "" then
+		return b
+	end
+	local mine, theirs, days = {}, {}, {}
+	for entry in a:gmatch("[^;]+") do
+		local d = N36(entry:match("^(%w+),"))
+		if d and not mine[d] then
+			mine[d] = entry
+			days[#days + 1] = d
+		end
+	end
+	for entry in b:gmatch("[^;]+") do
+		local d = N36(entry:match("^(%w+),"))
+		if d and not theirs[d] then
+			theirs[d] = entry
+			if not mine[d] then
+				days[#days + 1] = d
+			end
+		end
+	end
+	table.sort(days, function(x, y) return x > y end)
+	local parts = {}
+	for i, d in ipairs(days) do
+		parts[i] = (mine[d] and theirs[d]) and Both(mine[d], theirs[d]) or mine[d] or theirs[d]
+	end
+	return parts[1] and table.concat(parts, ";") or nil
+end
+
+local function DayNumbers(entry)
+	local d, a, b = entry:match("^(%w+),(%w*),(%w*)$")
+	return N36(d), N36(a) or 0, N36(b) or 0
+end
+
+-- A day of flow, own or sold in both: added up (different scans, different auctions: as one house would have).
+function P.SumDay(x, y)
+	local d, a1, b1 = DayNumbers(x)
+	local _, a2, b2 = DayNumbers(y)
+	return d and (P.B36(d) .. "," .. P.B36(a1 + a2) .. "," .. P.B36(b1 + b2)) or x
+end
+
+-- A friend's day of flow (friendSold) in both: the one watched longer (P.AddFriendSold's rule).
+function P.LongerDay(x, y)
+	local _, _, bx = DayNumbers(x)
+	local _, _, by = DayNumbers(y)
+	return by > bx and y or x
+end
+
+-- An item's items text of both: every day of both (14 at most, the last 14 days of the newer), a day both have
+-- its lowest of both and the newer's count; the last scan (seen, low, qty) the newer's.
+function P.MergeItem(a, b)
+	local ea, eb = P.Decode(a), P.Decode(b)
+	if not (ea and eb) then
+		return ea and a or b
+	end
+	local new, old = ea, eb
+	if eb.seen > ea.seen then
+		new, old = eb, ea
+	end
+	local byDay, days = {}, {}
+	for _, list in ipairs({ new.days, old.days }) do
+		for _, d in ipairs(list) do
+			local hit = byDay[d[1]]
+			if hit then
+				hit[2] = math.min(hit[2], d[2])
+			else
+				hit = { d[1], d[2], d[3] or 0 }
+				byDay[d[1]] = hit
+				days[#days + 1] = hit
+			end
+		end
+	end
+	table.sort(days, function(x, y) return x[1] > y[1] end)
+	local today, kept = P.Today(new.seen), {}
+	for _, d in ipairs(days) do
+		if d[1] > today - DAYS and #kept < DAYS then
+			kept[#kept + 1] = d
+		end
+	end
+	return P.Encode({ seen = new.seen, low = new.low, qty = new.qty, days = kept })
+end
+
+-- A watched item's scan points of both, newest first (SCAN_MAX at most); a time both have: the target's. Who:
+-- the old house's index as the target's (Remap; nil: no room for the name, the point goes).
+function P.MergeScans(a, b, Remap)
+	local list, at = P.DecodeScans(a), {}
+	for _, s in ipairs(list) do
+		at[s[1]] = true
+	end
+	for _, s in ipairs(P.DecodeScans(b)) do
+		local who = s[4] and Remap(s[4])
+		if not at[s[1]] and (who or not s[4]) then
+			at[s[1]] = true
+			list[#list + 1] = { s[1], s[2], s[3], who }
+		end
+	end
+	table.sort(list, function(x, y) return x[1] > y[1] end)
+	local parts = {}
+	for i = 1, math.min(#list, SCAN_MAX) do
+		local s = list[i]
+		parts[i] = P.ScanText(s[1], s[2], s[3], s[4])
+	end
+	return parts[1] and table.concat(parts, ";") or nil
+end
+
+-- A watched item's days of both, newest first; a day both have: its high and low over both, the open of the one
+-- whose last scan was earlier, the close (count, time, whose) of the later one (P.AddDay's rules). Who as above.
+function P.MergeDaily(a, b, Remap)
+	local list, byDay = P.DecodeDaily(a), {}
+	for _, d in ipairs(list) do
+		byDay[d[1]] = byDay[d[1]] or d
+	end
+	for _, d in ipairs(P.DecodeDaily(b)) do
+		local who = d[8] and Remap(d[8])
+		if who or not d[8] then
+			d[8] = who
+			local x = byDay[d[1]]
+			if not x then
+				byDay[d[1]] = d
+				list[#list + 1] = d
+			else
+				local first, last = x, d
+				if (d[7] or -1) < (x[7] or -1) then
+					first, last = d, x
+				end
+				x[2], x[3], x[4] = first[2], math.max(x[3], d[3]), math.min(x[4], d[4])
+				x[5], x[6], x[7], x[8] = last[5], last[6], last[7], last[8]
+			end
+		end
+	end
+	table.sort(list, function(x, y) return x[1] > y[1] end)
+	local parts, seen = {}, {}
+	for _, d in ipairs(list) do
+		if not seen[d[1]] then
+			seen[d[1]] = true
+			parts[#parts + 1] = P.DayText(d)
+		end
+	end
+	return parts[1] and table.concat(parts, ";") or nil
+end
+
+local function Newer(a, b)
+	local ta = type(a) == "string" and N36(a:match("^(%w+),")) or nil
+	local tb = type(b) == "string" and N36(b:match("^(%w+),")) or nil
+	return (tb and (not ta or tb > ta)) and b or a
+end
+
+local function Later(a, b)
+	return (Number(b) and (not Number(a) or b > a)) and b or a
+end
+
+-- An old house (old) merged into one of now (h, P.House's), item by item, each taken out of the old one as it goes.
+function P.MergeHouse(old, h, Tick)
+	local whoOf = {}
+	local function Remap(i)
+		if whoOf[i] == nil then
+			local name = P.WhoName(old, i)
+			whoOf[i] = name and P.Who(h, name) or false
+		end
+		return whoOf[i] or nil
+	end
+	local function Sum(a, b) return P.UnionDays(a, b, P.SumDay) end
+	local function Longer(a, b) return P.UnionDays(a, b, P.LongerDay) end
+	local function Scans(a, b) return P.MergeScans(a, b, Remap) end
+	local function Daily(a, b) return P.MergeDaily(a, b, Remap) end
+	local lists = { { "items", P.MergeItem }, { "friends", Newer }, { "flow", Sum }, { "own", Sum }, { "sold", Sum },
+		{ "friendSold", Longer }, { "scans", Scans }, { "daily", Daily }, { "unwatched", Later } }
+	local known = { who = true, scan = true, friendScan = true }
+	for _, l in ipairs(lists) do
+		local name, Merge = l[1], l[2]
+		known[name] = true
+		local from = old[name]
+		if type(from) == "table" then
+			for _, item in ipairs(P.Keys(from)) do
+				local value = from[item]
+				h[name][item] = h[name][item] == nil and value or Merge(h[name][item], value)
+				from[item] = nil
+				Tick()
+			end
+		end
+	end
+	h.scan = Later(h.scan, old.scan)
+	h.friendScan = Later(h.friendScan, old.friendScan)
+	for k, v in pairs(old) do
+		if not known[k] and h[k] == nil then
+			h[k] = v -- (nothing else is kept in a house today; something of a later build stays)
+		end
+	end
+end
+
+-- Every old house merged into its key of now (and gone); my auctions and the price alerts' marks of an old house
+-- moved to it too. Cheap when there's none: a look at the keys.
+function P.MergeOld(saved, Tick)
+	Tick = Tick or function() end
+	for _, key in ipairs(P.Keys(saved.houses)) do
+		local to = P.NewKey(key)
+		if to ~= key then
+			local old = saved.houses[key]
+			if type(old) == "table" then
+				P.MergeHouse(old, P.House(to), Tick)
+			end
+			saved.houses[key] = nil
+			P.decoded[key], P.long[key], P.decoded[to], P.long[to] = nil, nil, nil, nil
+		end
+	end
+	for _, id in ipairs(P.Keys(saved.posted)) do
+		local p = P.Posted(id)
+		if p and P.NewKey(p.house) ~= p.house then
+			p.house = P.NewKey(p.house)
+			P.SetPosted(id, p)
+		end
+	end
+	local db = W.DB and W.DB()
+	local fired = type(db) == "table" and type(db.alertsFired) == "table" and db.alertsFired or {}
+	for _, key in ipairs(P.Keys(fired)) do
+		local to = P.NewKey(key)
+		if to ~= key then
+			local into = type(fired[to]) == "table" and fired[to] or {}
+			for item, st in pairs(type(fired[key]) == "table" and fired[key] or {}) do
+				if into[item] == nil then
+					into[item] = st
+				end
+			end
+			fired[to], fired[key] = into, nil
+		end
+	end
 end
 
 ---------------------------------------------------------------------------

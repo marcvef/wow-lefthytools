@@ -5,7 +5,7 @@
 -- deposit (the game's, what it said before, its rounding), AHSale and Best, merchants, a neutral auction house,
 -- pruning; sharing over Beacon (the offer, answering, asking, taking only newer data, other realms, the limits,
 -- older builds, the setting); nothing running idle.
--- Needs: margins.lua (it leaves the engine with this realm's prices, and runs Margins on the same engine)
+-- Needs: margins.lua (it leaves the engine with my auction house's prices, and runs Margins on the same engine)
 local suite = ...
 local check, section, ns, LT = suite.check, suite.section, suite.ns, suite.LT
 local sentTo, anna, peers = suite.sentTo, suite.anna, suite.peers
@@ -13,7 +13,7 @@ local W = ns.WhyPoor
 local P, S = W.Prices, W.Share
 local WP = LT:GetModule("whypoor")
 local CH = LT:GetModule("chronicle")
-local REALM = "Realmy-Alliance"
+local REALM = "-Alliance"
 local spent = 0
 local function Wait(seconds)
 	Advance(seconds)
@@ -58,7 +58,7 @@ local imported = P.AHPrice(5000)
 check(imported and imported.p == 50 and imported.q == 4 and imported.t == old, "a price, its count and its time")
 check(P.AHPrice(5002) and P.AHPrice(5002).p == nil, "none listed stays none listed")
 check(P.Get(5000).value == 50 and P.Get(5000).days == 1, "a day of history from it")
-check(DB().houses["Other-Horde"].items[5000] ~= nil, "every realm and faction")
+check(DB().houses["Other-Horde"].items[5000] ~= nil, "every house of them")
 check(select(1, P.VendorBuy(5001)) == 7 and select(2, P.VendorBuy(5001)) == true, "a merchant's price")
 check(LefthyToolsDB.margins == nil and DB().imported, "Margins keeps nothing of its own any more")
 LefthyToolsDB.margins = { ah = { [REALM] = { [5003] = { p = 1, q = 1, t = old } } } }
@@ -297,7 +297,7 @@ Fire("AUCTION_HOUSE_SHOW")
 AH_LISTINGS[CLOTH] = { { 1, 1 } }
 P.ScanItems({ CLOTH })
 Wait(2)
-check(DB().houses["Realmy-Neutral"] and P.Decode(DB().houses["Realmy-Neutral"].items[CLOTH]).low == 1, "kept as the neutral house's")
+check(DB().houses["-Neutral"] and P.Decode(DB().houses["-Neutral"].items[CLOTH]).low == 1, "kept as the neutral house's")
 check(P.Get(CLOTH).low == 40, "not mixed into my faction's")
 Fire("AUCTION_HOUSE_CLOSED")
 Wait(1)
@@ -428,16 +428,146 @@ Fire("AUCTION_HOUSE_CLOSED")
 Wait(0.1)
 WPdb.autoScan = true
 
+section("WhyPoor? prices: no realm in a house's key, the ruleset")
+check(GetRealmName() == "Realmy" and P.HomeKey() == "-Alliance", "the game names a realm: still not in the key")
+check(S.MyHouse() == LT.Hash32("-Alliance"), "on the wire: the hash builds since the realm went empty send")
+do
+	local rules, enum = C_GameRules, Enum.GameRule
+	local active = {}
+	C_GameRules = { IsGameRuleActive = function(rule) return active[rule] == true end }
+	Enum.GameRule = { PvPRuleset = 71, RPRuleset = 72, HardcoreRuleset = 73 }
+	local function Key(on)
+		active, P.ruleset = on, nil
+		return P.HomeKey()
+	end
+	check(Key({}) == "-Alliance", "a normal server: no ruleset (the key of now)")
+	check(Key({ [71] = true }) == "PvP-Alliance", "PvP")
+	check(Key({ [72] = true }) == "RP-Alliance", "RP")
+	check(Key({ [71] = true, [72] = true }) == "RPPvP-Alliance", "RP-PvP")
+	check(Key({ [73] = true }) == "Hardcore-Alliance", "hardcore")
+	active = { [71] = true }
+	check(P.HomeKey() == "Hardcore-Alliance", "asked once a session")
+	C_GameRules.IsGameRuleActive = function() error("no such rule") end
+	P.ruleset = nil
+	check(P.HomeKey() == "-Alliance", "an error: normal")
+	C_GameRules.IsGameRuleActive = function() return true end
+	Enum.GameRule = {}
+	P.ruleset = nil
+	check(P.HomeKey() == "-Alliance", "a rule the game doesn't name: normal")
+	C_GameRules, Enum.GameRule, P.ruleset = rules, enum, nil
+	check(P.HomeKey() == "-Alliance", "no C_GameRules: normal")
+end
+check(P.NewKey("CAMWOW EU1 Realm 2 PvE-Horde") == "-Horde" and P.NewKey("CAMWOW EU1 Realm 2 PvE-Neutral") == "-Neutral",
+	"an old PvE realm's houses: the normal server's")
+check(P.NewKey("CAMWOW EU4 Realm 4 PvP-Alliance") == "PvP-Alliance" and P.NewKey("Some Realm RP-PvP-Horde") == "RPPvP-Horde"
+	and P.NewKey("Some Realm RP-Horde") == "RP-Horde" and P.NewKey("Odd Name-Horde") == "-Horde", "PvP, RP-PvP, RP, unknown")
+check(P.NewKey("-Horde") == "-Horde" and P.NewKey("PvP-Neutral") == "PvP-Neutral" and P.NewKey("whatever") == "whatever",
+	"keys of now and anything else: themselves")
+
+section("WhyPoor? prices: houses saved under a realm, merged once")
+do
+	local A, B = 7100, 7101
+	local now, today = time(), P.Today()
+	local h = DB().houses[REALM]
+	local function D(day) return P.B36(day) end
+	h.items[A] = P.Encode({ seen = now - 60, low = 90, qty = 6, days = { { today, 90, 6 }, { today - 3, 120, 2 } } })
+	h.who = { "Cid" }
+	h.scans[A] = P.ScanText(now - 600, 90, 6)
+	h.daily[A] = P.DayText({ today, 90, 90, 90, 90, 6, 3600 }) .. ";" .. P.DayText({ today - 3, 130, 130, 120, 120, 2, 7200 })
+	h.flow[A] = D(today - 1) .. ",1," .. P.B36(1800)
+	h.friendSold[A] = D(today - 1) .. ",1," .. P.B36(100)
+	h.friends[A] = P.B36(now - 500) .. ",50,50,1,1,,1;Ann"
+	h.unwatched[A] = now - 100
+	h.scan = now - 1000
+	DB().houses["Realmy-Alliance"] = {
+		scan = now - 50,
+		items = { [A] = P.Encode({ seen = now - 3 * DAY, low = 100, qty = 5, days = { { today - 3, 100, 5 }, { today - 4, 110, 4 } } }),
+			[B] = P.Encode({ seen = now - DAY, low = 70, qty = 3, days = { { today - 1, 70, 3 } } }) },
+		who = { "Bob", "Cid" },
+		scans = { [A] = P.ScanText(now - 7200, 95, 4, 1) .. ";" .. P.ScanText(now - 3 * DAY, 100, 5, 2) .. ";"
+			.. P.ScanText(now - 4 * DAY, 110, 4) },
+		daily = { [A] = P.DayText({ today - 3, 100, 105, 100, 105, 5, 3600, 2 }) .. ";" .. P.DayText({ today - 4, 110, 110, 110, 110, 4, 600 }) },
+		flow = { [A] = D(today - 1) .. ",2," .. P.B36(3600) .. ";" .. D(today - 2) .. ",1," .. P.B36(600) },
+		own = { [B] = D(today - 1) .. ",1,0" },
+		friendSold = { [A] = D(today - 1) .. ",5," .. P.B36(900) },
+		friends = { [A] = P.B36(now - 100) .. ",60,60,2,1,,1;Dan" },
+		unwatched = { [A] = now - 50 },
+		later = { kept = true },
+	}
+	DB().posted[999001] = ("%d,5,%d,Realmy-Alliance"):format(B, now - 100)
+	local fired = W.DB().alertsFired or {}
+	W.DB().alertsFired = fired
+	fired["Realmy-Alliance"] = { [B] = { b = true } }
+	LT:SetModuleEnabled("whypoor", false)
+	Wait(1)
+	LT:SetModuleEnabled("whypoor", true)
+	Wait(2)
+	check(DB().houses["Realmy-Alliance"] == nil, "the old house is gone")
+	local e = P.Decode(h.items[A])
+	check(e and e.seen == now - 60 and e.low == 90 and e.qty == 6, "the last scan: the newer one's")
+	check(e and #e.days == 3 and e.days[1][1] == today and e.days[2][1] == today - 3 and e.days[2][2] == 100 and e.days[2][3] == 2
+		and e.days[3][1] == today - 4 and e.days[3][2] == 110, "every day of both, a day both have: its lowest, the newer's count")
+	check(P.Decode(h.items[B]) and P.Decode(h.items[B]).low == 70, "an item only the old house had: there")
+	check(h.who[1] == "Cid" and h.who[2] == "Bob" and #h.who == 2, "the friends' names: the known kept, the new added")
+	local scans = P.DecodeScans(h.scans[A])
+	check(#scans == 4 and scans[1][4] == nil and scans[2][1] == now - 7200 and P.WhoName(h, scans[2][4]) == "Bob"
+		and P.WhoName(h, scans[3][4]) == "Cid" and scans[4][4] == nil, "scan points of both, newest first, whose each still right")
+	local days = P.DecodeDaily(h.daily[A])
+	local d3 = days[2]
+	check(#days == 3 and d3[1] == today - 3 and d3[2] == 100 and d3[3] == 130 and d3[4] == 100 and d3[5] == 120 and d3[6] == 2
+		and d3[7] == 7200 and d3[8] == nil, "a day both have: the earlier's open, high and low of both, the later's close")
+	check(days[3][1] == today - 4 and days[3][4] == 110, "a day only the old house had: there")
+	check(h.flow[A] == D(today - 1) .. ",3," .. P.B36(5400) .. ";" .. D(today - 2) .. ",1," .. P.B36(600), "flow: a day of both added up, newest first")
+	check(h.own[B] == D(today - 1) .. ",1,0", "my auctions' days")
+	check(h.friendSold[A] == D(today - 1) .. ",5," .. P.B36(900), "a friend's day: the one watched longer")
+	check(P.FriendEntry(h, A).name == "Dan", "a friend's price: the newer")
+	check(h.unwatched[A] == now - 50 and h.scan == now - 50, "the later mark, the later scan")
+	check(type(h.later) == "table" and h.later.kept, "something else in the old house: kept")
+	check(P.Posted(999001).house == REALM, "my auction posted there: now this house's")
+	check(fired["Realmy-Alliance"] == nil and fired[REALM] and fired[REALM][B].b, "the price alerts' marks moved too")
+	local before = { h.items[A], h.scans[A], h.daily[A], h.flow[A], #h.who }
+	LT:SetModuleEnabled("whypoor", false)
+	Wait(1)
+	LT:SetModuleEnabled("whypoor", true)
+	Wait(2)
+	check(h.items[A] == before[1] and h.scans[A] == before[2] and h.daily[A] == before[3] and h.flow[A] == before[4]
+		and #h.who == before[5], "started again: nothing merged twice")
+	-- A big old house: merged over frames, within the engine's budget.
+	local many = {}
+	for i = 1, 1000 do many[8000 + i] = P.Encode({ seen = now - DAY, low = i, qty = 1, days = { { today - 1, i, 1 } } }) end
+	DB().houses["Realmy-Alliance"] = { items = many }
+	LT:SetModuleEnabled("whypoor", false)
+	Wait(1)
+	local fakeMs = 0
+	debugprofilestop = function() fakeMs = fakeMs + 1; return fakeMs end
+	LT:SetModuleEnabled("whypoor", true)
+	local frames, partly = 0, 0
+	while P.job and frames < 400 do
+		Advance(1 / 60)
+		frames = frames + 1
+		if DB().houses["Realmy-Alliance"] then partly = partly + 1 end
+	end
+	spent = spent + frames / 60
+	debugprofilestop = nil
+	check(partly >= 3 and DB().houses["Realmy-Alliance"] == nil and P.Decode(h.items[9000]).low == 1000,
+		"a thousand items: merged over " .. partly .. " frames, then gone")
+	for i = 1, 1000 do h.items[8000 + i] = nil end
+	for _, list in ipairs({ h.items, h.scans, h.daily, h.flow, h.own, h.friendSold, h.friends, h.unwatched }) do
+		list[A], list[B] = nil, nil
+	end
+	h.who, h.later, DB().posted[999001], fired[REALM] = {}, nil, nil, nil
+end
+
 section("WhyPoor? prices: pruning, idle")
 Put(7050, time() - 15 * DAY, 10, 1, {})
 Items()[7051] = "broken"
-DB().houses["Other-Horde"] = { items = { [5000] = P.Encode({ seen = time() - 20 * DAY, qty = 0, days = {} }) } }
+DB().houses["PvP-Horde"] = { items = { [5000] = P.Encode({ seen = time() - 20 * DAY, qty = 0, days = {} }) } }
 LT:SetModuleEnabled("whypoor", false)
 Wait(1)
 LT:SetModuleEnabled("whypoor", true)
 Wait(2)
 check(Items()[7050] == nil and Items()[7051] == nil, "older than 14 days, or broken: gone when it starts")
-check(DB().houses["Other-Horde"] == nil, "an auction house with nothing left: gone")
+check(DB().houses["PvP-Horde"] == nil, "an auction house with nothing left: gone")
 check(Items()[7001] ~= nil, "the rest stays")
 Wait(1)
 check(not P.Busy() and not P.driver:IsShown(), "nothing to do: the driver hides")

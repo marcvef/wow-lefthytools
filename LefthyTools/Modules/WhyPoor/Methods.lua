@@ -65,6 +65,7 @@ X.WORTH_LEAST = 200      -- copper per hour per level that bar is at least (leve
 X.WORTH_FLOOR = 1000     -- copper per hour per level while your own rate isn't known (level 30: 3g an hour)
 X.WORTH_ONCE = 0.5       -- hours of the bar a one-off must bring (level 30's 3g an hour: 1g 50s)
 X.WORTH_DAYS = 3         -- days of an item's auction house prices before its price counts as solid
+X.ONE_DAY_QTY = 5        -- a price from one day of the auction house counts (less sure) only with this many listed
 X.WORTH_SOLID = 0.8      -- this much of an idea's money must rest on solid prices (coin, vendors, steady AH)
 X.NOT_LISTED = { quest = true, sell = true } -- (quests are playing normally; the bags have their tab)
 X.KEEP = { grind = 6, gather = 3, fish = 2, pickpocket = 3, quest = 8, craft = 5, flip = 6, vendorflip = 5,
@@ -288,8 +289,10 @@ end
 ---------------------------------------------------------------------------
 
 -- { each (copper, 0 when nothing's known), source ("ah"|"vendor"), vendor, ah, info (P.Get's), missing
--- (no price at all), noAH (never seen on the auction house) }, once per run. The auction house only
--- with a robust price that isn't unstable or of low confidence (P.AHSale: after the cut and deposits).
+-- (no price at all), noAH (never seen on the auction house), oneDay (its auction house price rests on one day) },
+-- once per run. The auction house only with a robust price that isn't unstable or of low confidence, or one of a
+-- single day that's fresh and has X.ONE_DAY_QTY listed (X.OneDay: less sure, said) (P.AHSale: after the cut and
+-- deposits).
 function X.Value(job, item)
 	local v = job.values[item]
 	if v then
@@ -298,11 +301,16 @@ function X.Value(job, item)
 	local P = W.Prices
 	local vendor = X.Call(P, "Vendor", item)
 	local info = X.Call(P, "Get", item)
-	local ah
-	if type(info) == "table" and info.value and not info.unstable and info.confidence ~= "low" then
-		ah = X.Call(P, "AHSale", item, 1)
+	local ah, oneDay
+	if type(info) == "table" and info.value and not info.unstable then
+		if info.confidence ~= "low" then
+			ah = X.Call(P, "AHSale", item, 1)
+		elseif X.OneDay(info) then
+			ah, oneDay = X.Call(P, "AHSale", item, 1), true
+		end
 	end
-	v = { item = item, vendor = vendor, ah = ah, info = type(info) == "table" and info or nil, noAH = info == nil }
+	v = { item = item, vendor = vendor, ah = ah, info = type(info) == "table" and info or nil, noAH = info == nil,
+		oneDay = ah and oneDay or nil }
 	if ah and ah > (vendor or 0) then
 		v.each, v.source = ah, "ah"
 	elseif vendor then
@@ -314,8 +322,16 @@ function X.Value(job, item)
 	return v
 end
 
+-- An auction house price of one day only (P.Get's info) that still counts: not unstable, seen within P.STALE (as
+-- "high" asks) and X.ONE_DAY_QTY or more listed at that scan.
+function X.OneDay(info)
+	return type(info) == "table" and info.days == 1 and info.value ~= nil and not info.unstable
+		and type(info.seen) == "number" and X.Now() - info.seen <= X.Stale() and (info.qty or 0) >= X.ONE_DAY_QTY
+end
+
 -- What a value adds to an idea: auction house prices weaken its basis to "prices", their confidence and
--- age lower it, a friend's are said; a vendor's price is the client's fact (it doesn't weaken it).
+-- age lower it, a friend's are said, one day of them makes it low and is said; a vendor's price is the client's
+-- fact (it doesn't weaken it).
 function X.UseValue(idea, v)
 	if v.source ~= "ah" then
 		return
@@ -323,6 +339,10 @@ function X.UseValue(idea, v)
 	local info = v.info
 	X.Basis(idea, "prices")
 	X.Conf(idea, info.confidence or "low")
+	if v.oneDay then
+		X.Conf(idea, "low")
+		X.Warn(idea, L["Auction house prices from one day only"])
+	end
 	if info.seen then
 		idea.oldest = X.Older(idea.oldest, info.seen)
 		if X.Now() - info.seen > X.Stale() then

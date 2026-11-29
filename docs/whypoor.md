@@ -66,7 +66,7 @@ All money in copper, times as `time()`, per hour as copper per hour of play.
 ```lua
 P.Vendor(item)        -- what a vendor pays for one (copper; 0: vendors don't buy it), nil while the client doesn't know it yet (asked for)
 P.VendorBuy(item)     -- what a vendor asks for one: seen at a merchant, else Data/Recipes.lua's list; nil: not sold by vendors we know; 2nd: seen
-P.Get(item)           -- nil: never seen on the auction house of this realm and faction; else {
+P.Get(item)           -- nil: never seen on my faction's auction house (P.HomeKey); else {
                       --   low,    -- the lowest buyout for one at the last scan that covered it, whole copper (nil: none
                       --           -- listed then; 0: under half a copper each); my own listings left out
                       --   qty,    -- how many were listed then
@@ -89,10 +89,10 @@ P.Best(item, n)       -- the better way to sell n: "vendor" | "ah" | nil (neithe
 P.Deposit(item, n)    -- the deposit for n: the game's when the auction house is open (2nd "game"), else what the game
                       -- said for this item before (2nd "seen"); nil: unknown (no rule of its own)
 P.IsOpen()            -- the auction house is open
-P.LastScan()          -- when this realm's last full scan was
+P.LastScan()          -- when my faction's auction house's last full scan was
 P.History(item)       -- its days on this auction house for a graph: { { day, low, qty }, ... } oldest first, the value,
                       -- unstable
-P.Series(item, from, to) -- its prices between two times (time(); nil: no bound) on this realm's and faction's auction
+P.Series(item, from, to) -- its prices between two times (time(); nil: no bound) on my faction's auction
                       -- house, oldest first: points = { { t, price (the lowest for one then), qty (how many listed),
                       -- open, high, low, close (day points only: the day's first, highest, lowest, last scan's price
                       -- for one) }, ... }, and res: "scan" (every scan's own point: from lies at or after the watched
@@ -106,7 +106,7 @@ P.SoldSeries(item, from, to) -- estimated sales a day: { { t (noon), day, gone, 
                       -- years; an unwatched item, without a sold text, its flow alone; a day a friend watched longer:
                       -- theirs, friend = true); then over them: perDay (nil under
                       -- 2 hours watched in all), gone, span
-P.Items()             -- every item with auction house data on this realm and faction (mine or a friend's): a new
+P.Items()             -- every item with auction house data on my faction's auction house (mine or a friend's): a new
                       -- sorted list of item IDs (the ideas' market pass goes over it)
 P.Revision()          -- goes up when any price changed (for caches)
 P.AH_CUT, P.STALE
@@ -247,7 +247,7 @@ setting is on (`P.Refresh`, looked at again after every module switch through a 
 in base 36 (`P.B36`, `tonumber(s, 36)`), since the game writes every array element of a saved table on a
 line of its own.
 
-- `houses["<realm>-<faction>"]`: each auction house its own. `items[item] = "<seen>,<low>,<qty>;<day>,<low>,<qty>;..."`:
+- `houses["<ruleset>-<faction>"]`: each auction house its own (no realm in it: Which auction house, below). `items[item] = "<seen>,<low>,<qty>;<day>,<low>,<qty>;..."`:
   the last scan that covered it (low empty: none listed), then the lowest for one and how many of each day
   (`day` = `time() / 86400`, newest first, 14 at most); `flow[item]` (listings gone early, below),
   `own[item]` (my auctions sold and expired, per day), `friends[item]` (Friends' prices), `scan` (the last
@@ -264,11 +264,36 @@ line of its own.
 taken over once when the engine first starts (each price as its scan and as a day of history), then
 `LefthyToolsDB.margins` goes.
 
-**Which auction house.** My faction's, `"<realm>-<faction>"`; opened in Stranglethorn Vale, Tanaris or
-Winterspring (classic uiMapIDs 1434, 1446, 1452, also as a parent of the map I'm on), where classic's three
-neutral auction houses are (Booty Bay, Gadgetzan, Everlook), it's `"<realm>-Neutral"` (looked at on the
+**Which auction house.** My faction's, `P.HomeKey()` = `"<ruleset>-<faction>"`; opened in Stranglethorn Vale,
+Tanaris or Winterspring (classic uiMapIDs 1434, 1446, 1452, also as a parent of the map I'm on), where classic's
+three neutral auction houses are (Booty Bay, Gadgetzan, Everlook), it's `"<ruleset>-Neutral"` (looked at on the
 frame after `AUCTION_HOUSE_SHOW`, and at once by a scan). Neutral prices are kept apart and not used by
 `P.Get` (whose cut there is unknown, below).
+
+- **No realm.** On Forever the realm doesn't matter: the sub-realms of a server ("CAMWOW EU1 Realm 2 PvE") are
+  hidden and share its auction houses, and since about 2026-11-20 the game names none (`GetRealmName()` is
+  `""`). So a key never holds a realm (`LT.REALM`, Core.lua), whatever the game answers.
+- **The ruleset** (`P.Ruleset()`, asked once a session): each ruleset is a server of its own with its own
+  auction houses. `""` on a normal server, so its keys are `"-Horde"`, `"-Alliance"`, `"-Neutral"`: exactly what
+  builds since the realm went empty use, so the data and the share hash stay those of friends' builds. Else
+  `"PvP"`, `"RP"`, `"RPPvP"` (both rules) or `"Hardcore"`: `C_GameRules.IsGameRuleActive(Enum.GameRule.PvPRuleset)`,
+  `.RPRuleset`, `.HardcoreRuleset` (and `C_GameRules.IsHardcoreActive()`), each looked for before it's called and
+  called in a `pcall`; anything missing, failing or secret counts as not active (normal). Not verified in game:
+  these rule names come from other authors' reports.
+- **The merge, once** (`P.MergeOld`, the first thing the engine's start-up job does, over frames within its
+  budget): houses saved under a realm before (`"CAMWOW EU1 Realm 2 PvE-Horde"`, until about 2026-11-17) are the
+  same auction house, so each is merged into its key of now (`P.NewKey`: the realm name's last word says the
+  ruleset: `PvP`, `RP`, `RP-PvP`, `Hardcore`; `PvE` and anything else the normal server's) and goes. Item by
+  item, each taken out of the old house as it's merged (a logout halfway never merges one twice):
+  `items` every day of both (14 at most), a day both have its lowest of both and the newer's count, the last
+  scan the newer's; `flow`, `own`, `sold` the days of both, a day both have added up (other scans, other
+  auctions: what one house would have counted); `friendSold` a day both have the one watched longer;
+  `friends` the newer; `scans` the points of both (a time both have: the target's), `daily` the days of both (a
+  day both have: the high and low of both, the open of the one whose last scan was earlier, the close, count,
+  time and whose of the later), their `who` indices turned into the target's `who` (names added, `WHO_MAX`; a
+  name without room: its points go); `unwatched`, `scan`, `friendScan` the later; anything else the target
+  doesn't have is kept. My auctions' `posted` house and the price alerts' `alertsFired` marks move along. With no
+  old house left it's a look at the keys.
 
 **Scanning**, only with the auction house open, never in a fight (`LT.InFight`), on the driver frame (hidden
 while there's nothing to do):
@@ -376,7 +401,7 @@ that came onto the list loses its `unwatched` mark, and its `daily` starts from 
 One that left is marked; its long history stays 14 days (`P.UNWATCH_KEEP`, so adding it back loses nothing),
 then pruning drops it. One that left while the engine was off is marked when pruning next starts.
 
-*Reading* (`P.Series(item, from, to)`, this realm's and faction's house): `"scan"` when `from` lies at or after the
+*Reading* (`P.Series(item, from, to)`, my faction's house): `"scan"` when `from` lies at or after the
 item's oldest kept scan point (the whole span is kept scan by scan): those points between `from` and `to`. Else
 `"day"`: the long daily history, plus the items entry's daily lows for days it hasn't (an unwatched item has only
 those: its 14 daily lows), each with `t` = the day's last scan when known, else the day's noon (UTC days, as
@@ -412,7 +437,8 @@ unknown B word anyway, so nothing breaks), only while WhyPoor? is on with `share
 goes out and nothing is taken) and Beacon is on. Beacon takes at most 300 a minute from one friend; its tick
 hands them to `B.TickPrices`, at most 25 a tick, nothing in a fight.
 
-- **Same realm and faction only.** An auction house is named by `LT.Hash32("<realm>-<faction>")`. My offer
+- **Same auction house only.** An auction house is named by `LT.Hash32(P.HomeKey())` (`"-Horde"` on a
+  normal server: the same hash builds since the realm went empty send; another ruleset's its own). My offer
   (`wo`) says only that hash and how old my last full scan is; a friend asks (`wq`) only for their own house's
   hash, and I answer only a request for mine. Battle.net's realm field isn't used (its level was wrong on
   Forever: forever-platform.md). Ages, not times, go over the wire: two computers' clocks differ.
@@ -435,7 +461,7 @@ hands them to `B.TickPrices`, at most 25 a tick, nothing in a fight.
 One player scans only while at the auction house; friends together cover much more of the day. So each player's
 watched items (Stocks' watch list) get the scans of friends on the same auction house into their long history,
 marked as theirs. The same switch (`sharePrices`, its tooltip says so), only to builds from `POINTS_SINCE` on (their
-`V2`; older builds ignore the unknown words), the same house rule (`LT.Hash32("<realm>-<faction>")`). Words `ww` and
+`V2`; older builds ignore the unknown words), the same house rule (`LT.Hash32(P.HomeKey())`). Words `ww` and
 `wf` (docs/beacon.md).
 
 - **Subscribing.** My watch list (the first 40 that fit in a message, `WATCH_MAX`) goes to every friend whose build
@@ -613,7 +639,11 @@ or estimates are written with "~" and two digits.
 
 **No price, no number.** An item's worth is the better of a vendor (`P.Vendor`) and the auction house
 (`P.AHSale(item, 1)`: after the cut and the deposit lost), the auction house only with a robust `value`
-that isn't `unstable` or of low confidence. An item with neither counts as nothing and is said; when such
+that isn't `unstable` or of low confidence, or one of a single day (`days` 1, which `P.Confidence` calls low)
+that's fresh (seen within `P.STALE`, as high asks), not unstable and with `X.ONE_DAY_QTY` (5) or more listed
+at that scan (`X.OneDay`; its value says `oneDay`): an idea resting on one gets low confidence and the line
+"Auction house prices from one day only". It's never a solid price (`X.Solid` wants 3 days), so Worth your
+time still leaves it out. An item with neither counts as nothing and is said; when such
 items make up a quarter or more of an idea's chances (or a craft's reagents aren't all priced, `complete
 == false`), the idea gets `missing` (those items) and no `perHour`/`once`: listed after the others, not
 ranked.
@@ -755,15 +785,15 @@ have a price for one (`unitPrice`); an item's an auction's `buyoutAmount` for it
 stack's `buyoutPrice` and `count`. Merchants: `GetMerchantNumItems`, `GetMerchantItemID`,
 `C_MerchantFrame.GetItemInfo(i)` (`price` for `stackCount`, `hasExtendedCost`).
 
-**Prices** (the engine's, `LefthyToolsWhyPoorDB.prices`): `Mg.AHPrice(item)` is `{ p, q, t }` of this realm's and
+**Prices** (the engine's, `LefthyToolsWhyPoorDB.prices`): `Mg.AHPrice(item)` is `{ p, q, t }` of my
 faction's auction house (the last scan's lowest for one, nil when none is listed; how many; when), `Mg.VendorPrice`
 what a merchant asked for one (every item a merchant showed, for gold only), else `Data/Recipes.lua`'s `vendor`
 (a hand list of Classic's trade-goods reagents, priced from ItemSparse: Recipe data, below), `Mg.SellPrice` what
 a vendor pays. The engine keeps every item it saw (14 days); Margins' own saved prices (`LefthyToolsDB.margins`)
 went over to it once and are gone.
 
-**My recipes** (`Mg.MyRecipes`, kept per `R.Revision`): what my characters on this realm know (`R.People`'s
-`mine`, the record's `realm`) that makes an item; a recipe two of them know goes by the one I play, else the
+**My recipes** (`Mg.MyRecipes`, kept per `R.Revision`): what my characters know (`R.People`'s
+`mine`, whatever realm the record names: Forever's realm doesn't matter) that makes an item; a recipe two of them know goes by the one I play, else the
 best skill. `Mg.Items`: every reagent and product of them (kept) and those the auction house is asked for
 (the products and the reagents no vendor sells: threads and the like aren't searched).
 
@@ -836,7 +866,7 @@ open together (both are UI panels), and that the corners are free.
 ### Stocks (the Stocks tab: Stocks.lua)
 
 The window's **Stocks** tab (`W.Stocks`, `St`, added with `Wn.AddTab` after Crafting; `/whypoor stocks`): a watch
-list of items and their price on this realm's and faction's auction house over time. Informational only.
+list of items and their price on my faction's auction house over time. Informational only.
 - *To the charts*: an item's details have "Big chart" (`W.Chart.Open`) and "Add to dashboard" (`Ch.dash.AddItem`;
   "On the dashboard", greyed, once it's there) with "Dashboard" (`Ch.OpenDashboard`); the overview has "Dashboard".
 - *The watch list*: `LefthyToolsWhyPoorDB.watch`, account-wide, item IDs in the order added (`St.Watch`,
@@ -954,7 +984,7 @@ pop-ups, nothing in tooltips or bags; informational only.
 
 ### Charts (Chart.lua)
 
-`W.Chart` (`Ch`): an item's price on this realm's and faction's auction house drawn like a stock app's chart, in three
+`W.Chart` (`Ch`): an item's price on my faction's auction house drawn like a stock app's chart, in three
 places: the details' small graph (`D.Graph`: the Ideas' main item, Bags, the Stocks tab), the big chart window and the
 dashboard. Informational only.
 
@@ -1056,7 +1086,7 @@ name is looked up as the game knows it (`C_Item.GetItemInfo(name)`), else over t
 starting with it, else the first having it.
 
 **The highlights** (Highlights.lua, `W.Highlights`, `Hl`; the dashboard's Highlights page, `/whypoor highlights`): items
-of this realm's and faction's auction house worth a look now, in five sections (flat buttons under the title row, each
+of my faction's auction house worth a look now, in five sections (flat buttons under the title row, each
 with how many fit; the picked one kept in `hlSection`), each a ranked list of `Hl.ROWS` (10) at most:
 - *Skyrocketing* / *Falling*: the biggest price rise / drop (10% at least, `Hl.MOVE`) between two daily lows: the newest
   day's and that of the day picked back (the span: 1, 7 or 14 days, `hlSpan`, buttons on the title row; 7 at first):
