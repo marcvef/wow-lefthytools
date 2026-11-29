@@ -181,7 +181,7 @@ writes only what changed. A session's start looks at everything once.
 |---|---|---|
 | `x` | every 60 s, at a session's start, on `PLAYER_UPDATE_RESTING` and level-ups: `UnitLevel`, `UnitXP`, `UnitXPMax`, `GetXPExhaustion` (none: 0), `IsResting`; when one changed. A change only of the rested XP or the resting flag at most every 10 minutes (in an inn or a city the rested XP grows all the time: a night there would write a line a minute); level, XP or max at once | `xp` (the last line's values) |
 | `f` | `PLAYER_FLAGS_CHANGED` (player), `UnitIsAFK`; when it changed (a secret answer keeps the last) | |
-| `g` | `GROUP_ROSTER_UPDATE`: `GetNumGroupMembers`, the members' GUIDs (`party1-4` or `raid1-40`, not me); a friend is a Beacon peer (`ns.Beacon.peers`, Beacon on) or remembered: `guid:First-Realm` (the realm `GetPlayerInfoByGUID` says, else mine, written the way my own character's key writes a realm: mine as `GetRealmName` has it, whatever form it came in ("RealmName", "Realm-Name" for "Realm Name": compared without spaces and hyphens); another realm as Battle.net shows it, `realmDisplayName` else `realmName`, when it's the same realm; one remembered in another form is rewritten so), sorted; the others counted. Left the group: `g;0;0`. A changed roster is looked at at most every 2 s (`GROUP_ROSTER_UPDATE` comes in bursts, in a raid many a second), in combat only when its size changed (one `GetNumGroupMembers`), else once the fight is over: a line can come a second or two after the change (the site's group moments join intervals up to 2 minutes apart anyway). With others in it and Beacon on, looked at again every 15 s out of combat (Beacon learns of friends a few seconds after login, and a line is written only when it changed) | `group`; `E.data.friends[guid]` = "Anna-Realm" (named while Beacon is off) |
+| `g` | `GROUP_ROSTER_UPDATE`: `GetNumGroupMembers`, the members' GUIDs (`party1-4` or `raid1-40`, not me); a friend is a Beacon peer (`ns.Beacon.peers`, Beacon on) or remembered: `guid:First-` (the first name and `-`, no realm: Keys without a realm, below; one remembered with a realm or as the name alone is written so), sorted; the others counted. Left the group: `g;0;0`. A changed roster is looked at at most every 2 s (`GROUP_ROSTER_UPDATE` comes in bursts, in a raid many a second), in combat only when its size changed (one `GetNumGroupMembers`), else once the fight is over: a line can come a second or two after the change (the site's group moments join intervals up to 2 minutes apart anyway). With others in it and Beacon on, looked at again every 15 s out of combat (Beacon learns of friends a few seconds after login, and a line is written only when it changed) | `group`; `E.data.friends[guid]` = "Anna-" (named while Beacon is off) |
 | `G` | `PLAYER_EQUIPMENT_CHANGED` marks a slot, a session's start all 19; out of combat `GetInventoryItemLink`: item, enchant (the link's second field), suffix (seventh), 0 when none; the name `=i`. A worn item whose link isn't there yet (`GetInventoryItemID` says one is worn: at login) isn't taken off: looked at again every second, 10 times, then the item alone (enchant and suffix empty) unless it's the one written before. Taken off (an empty slot): item 0 | `gear[slot]` |
 | `R` | `FACTION_STANDING_CHANGED` names a faction; a session's start and `UPDATE_FACTION` (at most every 10 s; once `FACTION_STANDING_CHANGED` came this session, at most every 2 minutes: it names each change itself, the scan is a safety net, and `UPDATE_FACTION` comes with every bit of reputation gained) scan the listed factions (`C_Reputation.GetNumFactions`, `GetFactionDataByIndex`; headers left out); out of combat; the reaction 1-8. A character's first scan is the baseline: no lines; so is a faction a scan lists for the first time (the list leaves out what's under a closed header: opened, its factions would all look new; or one just met). `FACTION_STANDING_CHANGED`'s faction is written even then | `reps[faction]`, `repsKnown` |
 | `s` | `SKILL_LINES_CHANGED` and a session's start; out of combat `C_SkillInfo.GetSkillLineInfoByID` for the 12 Classic professions: rank and maximum; unlearned (rank 0): `0;0` | `skills[id]` |
@@ -222,9 +222,7 @@ and the queue are written there); `IsPlayerMoving` on a flight path; `GetUnitSpe
 again for a ghost (after a dungeon's release, say: an `o` anchor then an `r` one); gear right at
 login (a worn item's link not there yet: `GetInventoryItemID` gives the item meanwhile); loot links' colours
 (`|cff1eff00|Hitem:`, classic's quality colours) for an item the game hasn't cached yet; a summon
-accepted (the dialog's Accept going through `C_SummonInfo.ConfirmSummon`: the anchor's why `u`); the
-form of a friend's realm from `GetPlayerInfoByGUID` and Battle.net (`realmDisplayName`,
-`realmName`): the group line writes it as the friend's own `GetRealmName` would.
+accepted (the dialog's Accept going through `C_SummonInfo.ConfirmSummon`: the anchor's why `u`).
 
 ### Tests
 
@@ -238,7 +236,8 @@ exact line (quests removed before they're turned in and the other way round, far
 again, a login or `/reload` while dead, a release heard twice, a player's totem or pet as the
 killer, loot not cached yet, fishing, gathering ranks known by names that come late, reputation
 under closed headers, rested XP in an inn, a battleground left while logged out, gear whose link
-comes late, a friend Beacon learns of later, friends' realms in another form), secret values, nothing in combat that must wait, a `/reload`
+comes late, a friend Beacon learns of later, friends without a realm whatever the game says or an older build
+remembered), secret values, nothing in combat that must wait, a `/reload`
 (`E.capture.Reset`, and one with a loading screen before its anchor), Chronicle, the Bestiary and
 Beacon off, the beta, and a whole session read back on a page of its own (times and positions add
 up line after line). It leaves `ECHOES_CAPTURE_SESSION` (the page and its times and positions) for a
@@ -262,7 +261,7 @@ unit that is stored, sent, relayed, acknowledged and exported.
 
 ```
 E1;1a2b3c4d;9f3a61c2;214;1793452800;deDE;70532;0.7.0-12-gabc1234   header: format, acct, store, n, t0, locale, build, addon
-C0;Anna-Realm;Anna Brook;Player-1234-0ABCDEF0;MAGE;Human;2;12;Alliance   character: key, full name, GUID, class, race, sex, level, faction
+C0;Anna-;Anna Brook;Player-1234-0ABCDEF0;MAGE;Human;2;12;Alliance   character: key, full name, GUID, class, race, sex, level, faction
 @0;0;-9046;-160;f;s                anchor: dt; continent; north; west; mode; why[; spell]
 z0;1429;Goldshire                  zone: uiMapID; subzone text
 2,-5,-13                           point: dt,dnorth,dwest
@@ -285,7 +284,7 @@ The header's `E1` is the format (1), not a kind with a `dt`; it is always the pa
 | Line | Meaning | Fields |
 |---|---|---|
 | `E` | header (first line; `E` and the format) | acct; store; n; t0; locale; build; addon version |
-| `C` | the character | key (first name-realm); full name; GUID; class; race; sex; level; faction |
+| `C` | the character | key (the first name and `-`; pages from before 2026-11-20 have the realm after it: Keys without a realm); full name; GUID; class; race; sex; level; faction |
 | `@` | anchor: a new segment of the path, no line drawn from the point before | continent (the instance map ID: 0 Eastern Kingdoms, 1 Kalimdor, a dungeon's); north; west (whole yards, empty where there is no position: no points until the next anchor with one); mode; why; spell |
 | `z` | zone | uiMapID; subzone text (the client's language: pages carry the locale) |
 | (digit) | path point | `dt,dnorth,dwest` |
@@ -323,7 +322,7 @@ swimming, m mounted, v travel form, f on foot.
 | `r` | back to life | how: s spirit healer, p player, c corpse |
 | `k` | kill | creature; level; classification; who m/p/g |
 | `l` | loot | item; count; quality; l looted / p pushed; source creature |
-| `g` | group | size; others; then one field per friend: guid:Name-Realm |
+| `g` | group | size; others; then one field per friend: guid:Name- (older pages: guid:Name-Realm, or guid:Name) |
 | `G` | gear | slot; item (0: taken off); enchant; suffix (both empty: not known) |
 | `f` | AFK | 1 start / 0 end |
 | `R` | reputation | faction; standing |
@@ -398,7 +397,7 @@ LefthyToolsEchoesDB = {
   n = 213,            -- the last closed page's number (0: none yet)
   top = 215,          -- the highest number of mine friends hold, or given to a moved page (nil: none; numbers used twice, below)
   open = {            -- the page being written (plain text, never shared); nil: none
-    n = 214, t0 = 1793452800, char = "Anna-Realm", guid = "Player-...", acct = "1a2b3c4d",
+    n = 214, t0 = 1793452800, char = "Anna-", guid = "Player-...", acct = "1a2b3c4d",
     own = 4,            -- its own lines (header, character, going on): nothing else, it doesn't close by time
     busy = 1793452801,  -- when a line other than its own came (its 30 minutes run from then); nil: none yet
     text = "E1;...\n...\n", -- the lines joined so far
@@ -426,7 +425,7 @@ LefthyToolsEchoesDB = {
   tags = { ["5e6f7a8b"] = "Bobby" },                                                     -- a collector's: BattleTag names by account, for the website (never sent)
   names = { ["5e6f7a8b.0c77e1f2"] = "Bob" },                                             -- friends' first names by store (/lefthy echoes)
   capture = { ["Player-..."] = { ... } },  -- the capture's baselines per character (Recording)
-  friends = { ["Player-..."] = "Bob-Realm" }, -- LefthyTools friends' names (Recording)
+  friends = { ["Player-..."] = "Bob-" }, -- LefthyTools friends' keys (Recording)
 }
 ```
 
@@ -483,6 +482,31 @@ needed, and anew when they aren't tables):
 the capture's handlers write their last lines before the pages join them. The header still comes
 first: the capture writes nothing when recording starts (its first line comes on the first tick).
 
+### Keys without a realm
+
+On WoW: Forever the realm doesn't matter (one server per region and type, its sub-realms hidden),
+and since about 2026-11-20 the game names none (`GetRealmName()` is ""). So no key holds a realm
+(Core's `LT.REALM` = ""): a character is `Anna-`, the first name and `-` (`E.Key`, Echoes.lua: the
+first name of whatever it's given, and `-` .. `LT.REALM`). The same character came under other keys
+before: `Anna-CAMWOW EU1 Realm 2 PvE` (a build that wrote `GetRealmName()`, before the game stopped
+naming it), and a friend as `Anna` alone (older builds' group line while the game named no realm).
+Every realm is the same: they're all `Anna-`.
+
+- **Saved data** is merged into the realm-less key at load (`LT.onLoad`, one walk, nothing per
+  frame): `E.data.open.char` (Echoes.lua) and the values of `E.data.friends` (Path.lua). Nothing
+  else in `LefthyToolsEchoesDB` is keyed by a character: stores are `acct.store` (my BattleTag's
+  hash and this WTF folder's), the capture's baselines go by GUID, `names` and `tags` by store and
+  account. So a character's pages from before and after are one store with one numbering: page
+  numbers, ranges, summaries, `upto` and `early` don't change.
+- **Pages are never rewritten** (their bytes and `LT.Hash32` must stay). A page from before keeps
+  its `C0;Anna-Realm;...` and its `g` friends with a realm; an open page from before goes on with
+  its own character line (the same character: `Fresh` compares `E.Key(open.char)`). Whoever reads a
+  page's characters takes the key's first name: the exporter does; the addon reads none from a
+  page.
+- **Older builds** get nothing new: the delivery's messages carry stores, numbers and hashes, never
+  a character, and pages are opaque bytes to a relay or a collector. Their own pages have had
+  `C0;Anna-;` since the game stopped naming a realm, and their group lines `guid:Anna`.
+
 ### The open page (Pages.lua)
 
 The page id is `<acct>.<store>.<n>`: my account, this WTF folder's store, and `n`, one more than the
@@ -510,10 +534,11 @@ anchor is the capture's (why `s` at login, `l` after a loading screen).
 
 - **Header:** `E1;acct;store;n;t0;locale;build;addon` (`GetLocale()`, the build from
   `GetBuildInfo()`, `LT.version`).
-- **Character:** `C0;key;full name;GUID;class;race;sex;level;faction`. The key is `Name-Realm` (first
-  name, `GetRealmName()`); the full name has the surname from `UnitName`, else Chronicle's record of
-  it (`LefthyToolsChronicleDB.chars[key].full`), else it's the first name; class and race are the
-  file names (`MAGE`, `Scourge`), the faction English.
+- **Character:** `C0;key;full name;GUID;class;race;sex;level;faction`. The key is `Name-` (the first
+  name and `-` .. `LT.REALM`, no realm: Keys without a realm); the full name has the surname from
+  `UnitName`, else Chronicle's record of it (`LefthyToolsChronicleDB.chars[key].full`; not merged
+  there yet: the record under a key with a realm whose first name and GUID are mine), else it's the
+  first name; class and race are the file names (`MAGE`, `Scourge`), the faction English.
 - **Account** (`E.MyAccount()`): `LT.Hash32` of my lowercased BattleTag (`BNGetInfo`), Chronicle's
   account hash, Chronicle switched on or not. `E.data.acct` keeps the last known. While neither is
   known the header's account is empty (`E1;;9f3a61c2;...`); the tick asks again every 5 s and puts it

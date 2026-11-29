@@ -1162,15 +1162,15 @@ do
 	Advance(2)
 	Fire("GROUP_ROSTER_UPDATE")
 	Advance(2)
-	check(seq() == "g;3;1;Player-1-11:Anna-Realmy", "a group: its size, the others, each LefthyTools friend as GUID:Name-Realm; only changes, got " .. seq())
-	check(LefthyToolsEchoesDB.friends["Player-1-11"] == "Anna-Realmy", "the friend is remembered")
+	check(seq() == "g;3;1;Player-1-11:Anna-", "a group: its size, the others, each LefthyTools friend as GUID:Name- (no realm); only changes, got " .. seq())
+	check(LefthyToolsEchoesDB.friends["Player-1-11"] == "Anna-", "the friend is remembered")
 	-- Beacon off: the friend is still named (remembered).
 	LT:SetModuleEnabled("beacon", false)
 	listen()
 	GROUP_MEMBERS, PARTY.party2 = 2, nil
 	Fire("GROUP_ROSTER_UPDATE")
 	Advance(2)
-	check(seq() == "g;2;0;Player-1-11:Anna-Realmy", "Beacon off: the friend remembered, got " .. seq())
+	check(seq() == "g;2;0;Player-1-11:Anna-", "Beacon off: the friend remembered, got " .. seq())
 	LT:SetModuleEnabled("beacon", true)
 	listen()
 	PARTY.party1 = { guid = SECRET }
@@ -1191,13 +1191,14 @@ do
 	LT:SetModuleEnabled("beacon", true)
 	anna("H2")
 	Advance(16)
-	check(seq() == "g;2;1 g;2;0;Player-1-11:Anna-Realmy", "a friend Beacon learns of later: named then, got " .. seq())
+	check(seq() == "g;2;1 g;2;0;Player-1-11:Anna-", "a friend Beacon learns of later: named then, got " .. seq())
 	GROUP, GROUP_MEMBERS, PARTY.party1 = "none", 0, nil
 	Fire("GROUP_ROSTER_UPDATE")
 	Advance(2)
 
-	-- A friend's realm the way my character's key has it (GetRealmName: "Realmy Vale"), whatever form
-	-- the game gave it in ("RealmyVale"); another realm's as Battle.net shows it ("Stone Realm").
+	-- No realm, whatever the game and Battle.net say (GetRealmName "Realmy Vale", a friend's realm
+	-- from the GUID "RealmyVale", another realm on Battle.net): every realm is the same, a friend is
+	-- "Name-".
 	local realmName, bob = GetRealmName, BN_FRIENDS[2][1]
 	GetRealmName = function() return "Realmy Vale" end
 	KNOWN_PLAYERS["Player-1-11"], KNOWN_PLAYERS["Player-1-12"] = { "Anna", "RealmyVale" }, { "Bob", "StoneRealm" }
@@ -1210,23 +1211,36 @@ do
 	Fire("GROUP_ROSTER_UPDATE")
 	Advance(2)
 	local both = seq()
-	-- Remembered in another form (from before), Beacon off: written, and kept, in my realm's.
+	-- Remembered by an older build with a realm ("Anna-Realmy-Vale") or as the name alone ("Anna", the
+	-- shape it wrote while the game named no realm), Beacon off: written, and kept, without it.
 	LT:SetModuleEnabled("beacon", false)
 	LefthyToolsEchoesDB.friends["Player-1-11"] = "Anna-Realmy-Vale"
 	listen()
 	GROUP_MEMBERS, PARTY.party2 = 2, nil
 	Fire("GROUP_ROSTER_UPDATE")
 	Advance(2)
+	local remembered = seq()
+	local kept = LefthyToolsEchoesDB.friends["Player-1-11"]
+	LefthyToolsEchoesDB.friends["Player-1-11"] = "Anna"
+	listen()
+	GROUP, GROUP_MEMBERS, PARTY.party1 = "none", 0, nil
+	Fire("GROUP_ROSTER_UPDATE")
+	Advance(2)
+	GROUP, GROUP_MEMBERS, PARTY.party1 = "party", 2, { guid = "Player-1-11" }
+	Fire("GROUP_ROSTER_UPDATE")
+	Advance(2)
+	local alone = seq()
 	LT:SetModuleEnabled("beacon", true)
-	check(both == "g;3;0;Player-1-11:Anna-Realmy Vale;Player-1-12:Bob-Stone Realm" and seq() == "g;2;0;Player-1-11:Anna-Realmy Vale"
-		and LefthyToolsEchoesDB.friends["Player-1-11"] == "Anna-Realmy Vale",
-		"friends' realms as my own character's key writes them; another realm as Battle.net shows it, got " .. both .. " | " .. seq())
+	check(both == "g;3;0;Player-1-11:Anna-;Player-1-12:Bob-" and remembered == "g;2;0;Player-1-11:Anna-" and kept == "Anna-"
+		and alone == "g;0;0 g;2;0;Player-1-11:Anna-" and LefthyToolsEchoesDB.friends["Player-1-11"] == "Anna-",
+		"friends without a realm, whatever the game, Battle.net or an older build's memory say, got " .. both .. " | " .. remembered
+		.. " | " .. alone)
 	GROUP, GROUP_MEMBERS, PARTY.party1 = "none", 0, nil
 	Fire("GROUP_ROSTER_UPDATE")
 	Advance(2)
 	GetRealmName, bob.realmName, bob.realmDisplayName = realmName, "Realmy", nil
 	KNOWN_PLAYERS["Player-1-11"], KNOWN_PLAYERS["Player-1-12"] = nil, nil
-	LefthyToolsEchoesDB.friends["Player-1-11"], LefthyToolsEchoesDB.friends["Player-1-12"] = "Anna-Realmy", nil
+	LefthyToolsEchoesDB.friends["Player-1-11"], LefthyToolsEchoesDB.friends["Player-1-12"] = "Anna-", nil
 
 	-- A roster that changes all the time (a raid: GROUP_ROSTER_UPDATE many times a second): looked
 	-- at at most every 2 s. In combat only once its size changed; another member, same size, when the
@@ -1260,7 +1274,7 @@ do
 	LeaveCombat()
 	GetNumGroupMembers = members
 	check(burst <= 6, "a roster changing every tick for 10 s: looked at at most every 2 s, " .. burst .. " times (40 before)")
-	check(inCombat == "" and over == "g;2;0;Player-1-11:Anna-Realmy" and grown == "g;3;1;Player-1-11:Anna-Realmy",
+	check(inCombat == "" and over == "g;2;0;Player-1-11:Anna-" and grown == "g;3;1;Player-1-11:Anna-",
 		"in combat: another member (same size) waits for the fight's end; a new size doesn't, got " .. inCombat .. " | " .. over .. " | " .. grown)
 	GROUP, GROUP_MEMBERS, PARTY.party1, PARTY.party2 = "none", 0, nil, nil
 	Fire("GROUP_ROSTER_UPDATE")
@@ -1569,7 +1583,7 @@ do
 	GROUP, GROUP_MEMBERS, PARTY.party1 = "party", 2, { guid = "Player-1-11" }
 	Fire("GROUP_ROSTER_UPDATE")
 	Advance(0.5)
-	local w1, w2 = seq(true):match("^,0,0 ,0,%-(%d+) ,0,%-(%d+) k;116;12;n;m l;2075;1;2;l;116 g;2;0;Player%-1%-11:Anna%-Realmy$")
+	local w1, w2 = seq(true):match("^,0,0 ,0,%-(%d+) ,0,%-(%d+) k;116;12;n;m l;2075;1;2;l;116 g;2;0;Player%-1%-11:Anna%-$")
 	check(w1 and tonumber(w1) >= 25 and tonumber(w1) + tonumber(w2) == 50,
 		"the path (a point past 25 yd, the stop), kills, loot and friends without them, got " .. seq())
 	GROUP, GROUP_MEMBERS, PARTY.party1 = "none", 0, nil

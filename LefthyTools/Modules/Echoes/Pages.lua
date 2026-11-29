@@ -78,19 +78,39 @@ local function Second(f, ...)
 	end
 end
 
--- My character: { key ("Anna-Realm", first name and realm), full ("Anna Brook": the surname from
--- UnitName, or Chronicle's record of it), guid, class (its file name), race (its file name), sex,
--- level, faction (English) }. A part the game doesn't say is nil.
+-- Chronicle's record of my character (LefthyToolsChronicleDB.chars): under its realm-less key ("Anna-"),
+-- else under one from before with a realm ("Anna-Realm", not merged yet) whose first name and GUID are
+-- mine. nil: none. (Only when the game doesn't say the surname: a walk over Chronicle's characters, a
+-- few dozen, at a page's start.)
+local function ChronicleRecord(key, guid)
+	local chars = type(LefthyToolsChronicleDB) == "table" and type(LefthyToolsChronicleDB.chars) == "table" and LefthyToolsChronicleDB.chars
+	if not chars then
+		return nil
+	elseif type(chars[key]) == "table" then
+		return chars[key]
+	elseif type(guid) ~= "string" then
+		return nil
+	end
+	for k, c in pairs(chars) do
+		if type(c) == "table" and c.guid == guid and E.Key(k) == key then
+			return c
+		end
+	end
+end
+
+-- My character: { key ("Anna-": the first name and "-", no realm: E.Key), full ("Anna Brook": the
+-- surname from UnitName, or Chronicle's record of it), guid, class (its file name), race (its file
+-- name), sex, level, faction (English) }. A part the game doesn't say is nil.
 function E.Character()
 	local ok, full, first, surname = pcall(LT.Names.Mine)
 	if not ok or type(first) ~= "string" or issecret(first) then
 		full, first, surname = nil, nil, nil
 	end
-	local realm = LT.Value(GetRealmName)
-	local key = first and type(realm) == "string" and (first .. "-" .. realm) or nil
+	local key = E.Key(first)
+	local guid = LT.Value(UnitGUID, "player")
 	if key and not surname then
-		local chars = type(LefthyToolsChronicleDB) == "table" and type(LefthyToolsChronicleDB.chars) == "table" and LefthyToolsChronicleDB.chars
-		local known = chars and type(chars[key]) == "table" and chars[key].full
+		local record = ChronicleRecord(key, guid)
+		local known = record and record.full
 		if LT.Names.HasSurname(known) and LT.Names.Same(known, first) then
 			full = known
 		end
@@ -98,7 +118,7 @@ function E.Character()
 	return {
 		key = key,
 		full = full,
-		guid = LT.Value(UnitGUID, "player"),
+		guid = guid,
 		class = Second(UnitClass, "player"),
 		race = Second(UnitRace, "player"),
 		sex = LT.Value(UnitSex, "player"),
@@ -242,13 +262,14 @@ local function Retire(open, onDisk)
 	end
 end
 
--- Whether an open page from before goes on: this character's, its last line at most 10 minutes ago.
+-- Whether an open page from before goes on: this character's (its key with a realm from before is the
+-- same: E.Key), its last line at most 10 minutes ago.
 local function Fresh(open, char)
 	local state = open.state
 	if type(open.text) ~= "string" or type(open.n) ~= "number" or open.n <= E.data.n or type(open.t0) ~= "number"
 		or type(state) ~= "table" or type(state.t) ~= "number" then
 		return false
-	elseif open.char ~= char.key or (open.guid and char.guid and open.guid ~= char.guid) then
+	elseif E.Key(open.char) ~= char.key or (open.guid and char.guid and open.guid ~= char.guid) then
 		return false
 	end
 	return E.Now() - state.t <= STALE

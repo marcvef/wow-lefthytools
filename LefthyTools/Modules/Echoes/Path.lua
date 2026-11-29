@@ -54,7 +54,9 @@ E.capture = C
 ---------------------------------------------------------------------------
 -- What's kept per character across sessions: E.data.capture[<GUID>] (Changes.lua's baselines: gear,
 -- reputation, professions, bind, group, XP, dungeon, battleground, played). E.data.friends: a
--- LefthyTools friend's GUID -> "Name-Realm", remembered from Beacon (Changes.lua).
+-- LefthyTools friend's GUID -> their key ("Anna-", no realm: E.Key), remembered from Beacon
+-- (Changes.lua); one saved with a realm before ("Anna-Realm") or without "-" ("Anna") is merged into
+-- it at load (one walk: a name per friend grouped with).
 ---------------------------------------------------------------------------
 
 table.insert(LT.onLoad, function()
@@ -69,6 +71,9 @@ table.insert(LT.onLoad, function()
 		end
 	end
 	data.friends = type(data.friends) == "table" and data.friends or {}
+	for guid, key in pairs(data.friends) do
+		data.friends[guid] = type(key) == "string" and E.Key(key) or nil -- (a value changed in a walk: allowed)
+	end
 end)
 
 -- This character's capture table (made when first asked), or nil while its GUID isn't known.

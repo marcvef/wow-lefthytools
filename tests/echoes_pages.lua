@@ -228,7 +228,7 @@ local function header(n, t0, a)
 	return ("E1;%s;%s;%d;%d;enUS;%s;%s"):format(a or acct, STORE, n, t0, select(2, GetBuildInfo()), LT.version)
 end
 local function charLine(key, full, guid)
-	return ("C0;%s;%s;%s;%s;Human;3;%d;Alliance"):format(key or "Lefthy-Realmy", full or "Lefthy", guid or UnitGUID("player"),
+	return ("C0;%s;%s;%s;%s;Human;3;%d;Alliance"):format(key or "Lefthy-", full or "Lefthy", guid or UnitGUID("player"),
 		select(2, UnitClass("player")), UnitLevel("player"))
 end
 
@@ -238,7 +238,7 @@ section("Echoes pages: the first page")
 do
 	fresh()
 	local t0, open = E.Now(), E.data.open
-	check(open and open.n == 1 and open.t0 == t0 and open.char == "Lefthy-Realmy" and open.guid == UnitGUID("player")
+	check(open and open.n == 1 and open.t0 == t0 and open.char == "Lefthy-" and open.guid == UnitGUID("player")
 		and open.acct == acct and open.text == "" and E.data.acct == acct and E.data.n == 0,
 		"recording starts: page 1 is open, mine (my BattleTag known: its hash is kept)")
 	check(acct == ns.Chronicle.MyAccount() and Store.Own() == own, "the account is Chronicle's hash of my BattleTag; my pages' key is account.store")
@@ -246,16 +246,24 @@ do
 		"its header (format 1, account, store, number, start, locale, build, addon version) and the character line, got\n"
 		.. tostring(E.buffer[1]) .. "\n" .. tostring(E.buffer[2]))
 	check(E.bytes == #E.buffer[1] + #E.buffer[2] + 2 and E.count == 2, "counted: its bytes (with each \"\\n\") and lines")
+	check(GetRealmName() ~= "" and E.Character().key == "Lefthy-", "the key has no realm, even when the game names one (\"Lefthy-\")")
 	check(open.buffer == E.buffer and open.state == E.state, "the open page keeps the encoder's buffer and state (saved with it)")
 	check(E.state.t == t0 and not E.state.anchored, "the next line's time counts from the page's start; points wait for the capture's anchor")
 
 	-- The full name: the surname from the game, or Chronicle's record of it.
 	local baseName, chars = UnitName, LefthyToolsChronicleDB.chars
 	UnitName = function(unit) if unit == "player" then return "Anna", nil end return baseName(unit) end
-	chars["Anna-Realmy"] = { full = "Anna Brook" }
+	chars["Anna-"] = { full = "Anna Brook" }
 	local c = E.Character()
-	check(c.key == "Anna-Realmy" and c.full == "Anna Brook", "no surname from the game: Chronicle's record has it")
+	check(c.key == "Anna-" and c.full == "Anna Brook", "no surname from the game: Chronicle's record has it")
+	-- Chronicle's record still under a key with a realm (from before, not merged yet): the one whose
+	-- first name and GUID are mine; another character's (another GUID) isn't.
+	chars["Anna-"], chars["Anna-Realmy"] = nil, { full = "Anna Brook", guid = UnitGUID("player") }
+	chars["Anna-Other Realm"] = { full = "Anna Stone", guid = "Player-1-0OTHER" }
+	check(E.Character().full == "Anna Brook", "Chronicle's record under the key from before: by first name and GUID")
 	chars["Anna-Realmy"] = nil
+	check(E.Character().full == "Anna", "another GUID's record isn't mine")
+	chars["Anna-Other Realm"] = nil
 	check(E.Character().full == "Anna", "nobody knows it: the first name")
 	UnitName = function(unit) if unit == "player" then return "Anna", "Brook" end return baseName(unit) end
 	check(E.Character().full == "Anna Brook", "the game says it: first name and surname")
@@ -447,11 +455,11 @@ do
 	MY_GUID = "Player-1-0ANNA"
 	reload(60)
 	check(E.data.mine[stale + 2] and E.data.mine[stale + 2].z:sub(-5) == ".0;l\n" and E.data.open.n == stale + 3
-		and E.buffer[2] == charLine("Anna-Realmy", "Anna Brook", "Player-1-0ANNA"), "another character: the page closes, the new one is Anna's")
+		and E.buffer[2] == charLine("Anna-", "Anna Brook", "Player-1-0ANNA"), "another character: the page closes, the new one is Anna's")
 	-- Back to the first a minute later: Anna's page closes the same way.
 	UnitName, MY_GUID = baseName, nil
 	reload(60)
-	check(E.data.mine[stale + 3] and E.data.mine[stale + 3].z:find("\nC0;Anna%-Realmy;") and E.data.open.char == "Lefthy-Realmy",
+	check(E.data.mine[stale + 3] and E.data.mine[stale + 3].z:find("\nC0;Anna%-;") and E.data.open.char == "Lefthy-",
 		"and back: Anna's page closes, mine starts")
 	Advance(1, 0.25)
 	check(E.data.mine[stale + 3].m == "z" and Store.Page(acct, STORE, stale + 3) == nil and Store.Page(acct, STORE, stale + 2),

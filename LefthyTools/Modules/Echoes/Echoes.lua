@@ -91,8 +91,28 @@ table.insert(LT.onLoad, function()
 	for _, key in ipairs(TABLES) do
 		data[key] = type(data[key]) == "table" and data[key] or {}
 	end
+	if data.open and type(data.open.char) == "string" then
+		data.open.char = E.Key(data.open.char) -- (saved with a realm before: E.Key)
+	end
 	E.data = data
 end)
+
+---------------------------------------------------------------------------
+-- Characters' keys. No key holds a realm (LT.REALM, Core.lua: on WoW: Forever it doesn't matter,
+-- and the game no longer names it): a character is "Anna-", its first name and "-". A key from
+-- before with a realm ("Anna-CAMWOW EU1 Realm 2 PvE"), and the name alone that older builds wrote
+-- for a friend while the game named no realm ("Anna"), are the same character. What's saved is
+-- merged into the realm-less key at load (the open page's character here, friends' names in
+-- Path.lua); pages are never rewritten (their hash): a reader of a page's lines takes E.Key of
+-- what it finds, as the exporter does.
+---------------------------------------------------------------------------
+
+-- The realm-less key of a character's key or name: "Anna-" of "Anna-Realm", "Anna-", "Anna" or "Anna
+-- Brook" (LT.Names.First and "-" .. LT.REALM). nil: not a name (or a secret).
+function E.Key(name)
+	local first = LT.Names.First(name)
+	return first and first .. "-" .. LT.REALM or nil
+end
 
 ---------------------------------------------------------------------------
 -- Events: Echoes' own frame. E.On(event, handler, unit): handler(...) runs for event, after the

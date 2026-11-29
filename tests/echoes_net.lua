@@ -2796,6 +2796,85 @@ do
 	Stop(cedric)
 end
 
+section("Echoes: keys without a realm (a save from a build that kept it)")
+do
+	-- Anna's save is from a build whose character key had the realm: her open page's character is
+	-- "Lefthy-Realmy" (its character line too), a page she closed has it, friends are remembered with
+	-- a realm or as the name alone. This build (GetRealmName still names a realm in the mock) goes on
+	-- with the same page (the same character), merges what's saved into "Lefthy-" at load, twice the
+	-- same, never touches a page's bytes or hash, and numbers on from there. Cedric (collecting) gets
+	-- every page under her one store, numbers 1 to 3 once each, the old ones as they were written.
+	local function Write(c, seed) -- (a page's worth of lines: it closes by size on the next tick)
+		for _ = 1, 170 do
+			c.E.Line("H", seed:rep(200))
+		end
+	end
+	local function Text(page)
+		return C_EncodingUtil.DecompressString(C_EncodingUtil.DecodeBase64(page.z), 1)
+	end
+	local function Older(c) -- (the open page as the older build wrote it)
+		local open = c.E.data.open
+		c.E.Flush()
+		local text, n = open.text:gsub("\nC0;Lefthy%-;", "\nC0;Lefthy-Realmy;", 1)
+		open.text, open.char = text, "Lefthy-Realmy"
+		return n
+	end
+	world.time = 0
+	local cedric = Start(CEDRIC, { friends = { ANNA }, collect = true })
+	local anna = Start(ANNA, { friends = { CEDRIC } })
+	Run(5)
+	check(anna.env.GetRealmName() == "Realmy" and anna.E.Character().key == "Lefthy-" and anna.E.data.open.char == "Lefthy-",
+		"the game naming a realm: my key has none, \"Lefthy-\"")
+	local patched = Older(anna)
+	Write(anna, "a")
+	Run(1)
+	local store = anna.E.data.store
+	local key = ANNA.acct .. "." .. store
+	local one = anna.E.data.mine[1]
+	local first = one and { z = one.z, h = one.h, t = one.t }
+	check(patched == 1 and first and Text(one):find("\nC0;Lefthy%-Realmy;") and anna.E.data.open.n == 2,
+		"page 1 closed with the older build's character line; page 2 open")
+	patched = Older(anna)
+	local data = anna.E.data
+	data.friends["Player-1-12"], data.friends["Player-1-14"] = "Bob-Realmy", "Dora"
+	data.friends["Player-1-16"] = "Finn-CAMWOW EU1 Realm 2 PvE"
+	anna = Reload(anna)
+	data = anna.E.data
+	local friends = data.friends
+	check(patched == 1 and data.open and data.open.n == 2 and data.open.char == "Lefthy-" and data.n == 1
+		and data.open.text:find("\nC0;Lefthy%-Realmy;") and select(2, data.open.text:gsub("\nC0;", "")) == 1,
+		"loaded: the open page goes on (the same character: no new page, its own lines untouched), its character merged into \"Lefthy-\"")
+	check(friends["Player-1-12"] == "Bob-" and friends["Player-1-14"] == "Dora-" and friends["Player-1-16"] == "Finn-",
+		"friends remembered with a realm, or as the name alone, merged into \"Name-\"")
+	check(data.mine[1] and data.mine[1].z == first.z and data.mine[1].h == first.h and data.mine[1].h == Hash32(first.z)
+		and data.mine[1].t == first.t, "page 1's bytes and hash untouched")
+	anna = Reload(anna)
+	data = anna.E.data
+	check(data.open.n == 2 and data.open.char == "Lefthy-" and data.n == 1 and data.friends["Player-1-12"] == "Bob-"
+		and data.friends["Player-1-14"] == "Dora-" and data.mine[1].z == first.z, "the next load: the same (merged once, nothing more to do)")
+	Write(anna, "b")
+	Run(1)
+	local two = data.mine[2]
+	check(two and Text(two):find("\nC0;Lefthy%-Realmy;") and data.open.n == 3 and data.open.char == "Lefthy-"
+		and data.open.buffer[2] and data.open.buffer[2]:find("^C0;Lefthy%-;"), "page 2 closes as it was written; page 3 has \"Lefthy-\"")
+	anna = Reload(anna)
+	local function Got(n)
+		return (cedric.E.data.inbox[key] or {})[n]
+	end
+	check(Run(300, function() return Got(1) and Got(2) and not Got(1).p and not Got(2).p end),
+		"Cedric gets pages 1 and 2 from Anna's disk")
+	local inbox, numbers = cedric.E.data.inbox[key], {}
+	for n in pairs(inbox) do
+		numbers[#numbers + 1] = n
+	end
+	table.sort(numbers)
+	check(table.concat(numbers, ",") == "1,2" and next(cedric.E.data.inbox, next(cedric.E.data.inbox)) == nil
+		and Got(1).z == first.z and Got(1).h == first.h and Got(2).z == anna.E.data.mine[2].z,
+		"one store of hers, pages 1 and 2 once each, byte for byte, got " .. table.concat(numbers, ","))
+	Stop(anna)
+	Stop(cedric)
+end
+
 ---------------------------------------------------------------------------
 -- More clients: two relays, reloads in the middle of a page on each side, a collector who records
 -- too, a full inbox, many pages

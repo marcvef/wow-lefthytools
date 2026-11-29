@@ -124,59 +124,9 @@ end
 
 ---------------------------------------------------------------------------
 -- The group: its size, the LefthyTools friends in it (Beacon's friends, and the ones remembered
--- from it: E.data.friends), how many others
+-- from it: E.data.friends), how many others. A friend is "guid:Anna-": the first name and "-", no
+-- realm (E.Key; every realm is the same, whatever the game or Battle.net say).
 ---------------------------------------------------------------------------
-
--- A realm's name for comparing: without spaces and hyphens, lowercase ("Realm Name", "RealmName" and
--- "Realm-Name" are one realm: GetNormalizedRealmName leaves out spaces and hyphens).
-local function Squash(realm)
-	return (realm:gsub("[%s%-]", ""):lower())
-end
-
--- shown, if it's a realm's name and the same realm as realm.
-local function Same(shown, realm)
-	return type(shown) == "string" and not issecret(shown) and shown ~= "" and Squash(shown) == Squash(realm) and shown or nil
-end
-
--- A friend's realm as my own character's key has a realm (Pages.lua: GetRealmName, "Realm Name",
--- spaces and all), whatever form it came in ("RealmName"): mine when it's my realm; another realm as
--- Battle.net shows it (realmDisplayName, else realmName: their own GetRealmName's) when it's the same
--- realm; else as it came. nil: unknown.
-local function Realm(realm, guid)
-	local mine = Value(GetRealmName)
-	mine = type(mine) == "string" and mine ~= "" and mine or nil
-	if type(realm) ~= "string" or issecret(realm) or realm == "" then
-		return mine -- (the game says none: my realm)
-	elseif Same(mine, realm) then
-		return mine
-	end
-	local info = C_BattleNet and type(guid) == "string" and Value(C_BattleNet.GetGameAccountInfoByGUID, guid)
-	if type(info) ~= "table" then
-		local account = C_BattleNet and type(guid) == "string" and Value(C_BattleNet.GetAccountInfoByGUID, guid)
-		info = type(account) == "table" and account.gameAccountInfo
-	end
-	if type(info) == "table" then
-		return Same(info.realmDisplayName, realm) or Same(info.realmName, realm) or realm
-	end
-	return realm
-end
-
--- A character's key ("Anna-Realm"): first name and realm, the realm as my own key writes it.
-local function Key(name, guid)
-	local first = LT.Names.First(name)
-	if not first then
-		return nil
-	end
-	local ok, _, _, _, _, _, _, realm = pcall(GetPlayerInfoByGUID, guid)
-	realm = Realm(ok and not issecret(realm) and realm or nil, guid)
-	return realm and first .. "-" .. realm or first
-end
-
--- A key remembered from before (maybe its realm in another form) as Key writes it now.
-local function Rekey(key, guid)
-	local first, realm = key:match("^([^%-]+)%-(.+)$")
-	return first and first .. "-" .. Realm(realm, guid) or key
-end
 
 -- Whether the group's size isn't what was last looked at (one call: what a changed roster in combat
 -- is looked at for).
@@ -214,11 +164,11 @@ local function Group(cap)
 			local unit = raid and RAID_UNITS[i] or PARTY_UNITS[i]
 			local guid = Value(UnitGUID, unit)
 			if guid ~= me or not guid then
-				local key = guid and peersByGUID[guid] and Key(peersByGUID[guid], guid)
+				local key = guid and peersByGUID[guid] and E.Key(peersByGUID[guid]) -- (no realm: E.Key)
 				if key then
 					remembered[guid] = key -- (named while Beacon is off too)
 				elseif guid and type(remembered[guid]) == "string" then
-					key = Rekey(remembered[guid], guid) -- (remembered by a build that kept the realm as it came)
+					key = E.Key(remembered[guid]) -- (merged into the realm-less key at load already: Path.lua)
 					remembered[guid] = key
 				end
 				if key then
