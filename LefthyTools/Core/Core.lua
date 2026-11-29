@@ -189,6 +189,27 @@ function Names.IsMine(name)
 end
 
 ---------------------------------------------------------------------------
+-- Realms. In WoW: Forever the realm doesn't matter: one server per region and type (normal, PvP,
+-- RP, PvP-RP), its sub-realms ("CAMWOW EU1 Realm 2 PvE") hidden from players and sharing one
+-- auction house. Since about 2026-11-20 the game says so too: GetRealmName() and
+-- GetNormalizedRealmName() answer "", GetRealmID() 0 (the GUID still has a server number). So no key
+-- holds a realm: LT.REALM is "" whatever the game answers ("Anna-", "-Horde", the shape the game's
+-- empty name gave since then), and data saved under a realm before is merged into those keys.
+---------------------------------------------------------------------------
+
+LT.REALM = ""
+
+-- A "<name>-<realm>" key without its realm: "Anna-" of "Anna-CAMWOW EU1 Realm 2 PvE" (and "Anna Brook-"
+-- of "Anna Brook-..."); a key without "-" stays as it is. Names have no "-", realms may.
+function LT.NoRealm(key)
+	if type(key) ~= "string" or LT.IsSecret(key) then
+		return key
+	end
+	local name = key:match("^([^%-]*)%-")
+	return name and (name .. "-") or key
+end
+
+---------------------------------------------------------------------------
 -- Version. The repo's TOC holds the base version (e.g. 0.3.0, git tag v0.3.0); install.ps1
 -- writes the exact build into the installed copy, like `git describe`:
 --   0.3.0               the tagged commit itself
