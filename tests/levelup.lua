@@ -28,7 +28,7 @@ do
 
 	-- A rogue goes from 19 to 20: base stats +1 Str, +2 Agi, +1 Sta, +0 Int, +1 Spi (Spirit: only the snapshot knows).
 	-- Chronicle times a level from the level-up that began it: an earlier file's, else an hour ago.
-	local chronicled = LefthyToolsChronicleDB.chars["Lefthy-Realmy"]
+	local chronicled = LefthyToolsChronicleDB.chars["Lefthy-"]
 	chronicled.levelStart = chronicled.levelStart or chronicled.stats.played - 3600
 	PLAYER_LEVEL = 19
 	LU.TakeSnapshot()

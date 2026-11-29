@@ -727,7 +727,7 @@ local function StartAnswer(id, acct, since)
 		end
 	else
 		for key, c in pairs(store.book[acct] and store.book[acct].chars or {}) do
-			answer.chars[#answer.chars + 1] = { key, c }
+			answer.chars[#answer.chars + 1] = { C.WireKey(key, c), c }
 		end
 	end
 end
@@ -838,6 +838,8 @@ local function StoreTrade(acct, f)
 	if not u or not trade or not C.ValidKey(key) or #class > 20 or not class:match("^%u*$") or not level:match("^%d%d?%d?$") then
 		return
 	end
+	local realm
+	key, realm = C.BareKey(key)
 	local a = store.book[acct]
 	local c = a and a.chars[key]
 	if c and u <= (c.tradeU or 0) then
@@ -847,7 +849,7 @@ local function StoreTrade(acct, f)
 		return -- (nothing to keep a new character for)
 	end
 	local new = not c
-	c = c or C.Book(acct, key)
+	c = C.Book(acct, key, realm) -- (the one there, or a new one; the realm its key came with kept for older builds)
 	c.trade, c.tradeU = trade, u
 	c.classFile = c.classFile or (class ~= "" and class or nil)
 	c.level = tonumber(level) > 0 and math.max(c.level or 0, tonumber(level)) or c.level -- (0: a holder didn't know it)
@@ -872,6 +874,8 @@ local function StorePart(acct, f)
 	if not (line and crafting[line] and v and k and of) or not C.ValidKey(key) then
 		return
 	end
+	local realm
+	key, realm = C.BareKey(key)
 	if k < 1 or k > of or of > PARTS_MAX or not C.Plausible(v + of - 1) then
 		return
 	end
@@ -893,7 +897,7 @@ local function StorePart(acct, f)
 		return
 	end
 	local new = not c
-	c = c or C.Book(acct, key)
+	c = C.Book(acct, key, realm) -- (the one there, or a new one; the realm its key came with kept for older builds)
 	c.recipes = type(c.recipes) == "table" and c.recipes or {}
 	if not r or v > r.v then
 		r = { u = v + of - 1, v = v, of = of, n = 0, parts = {} }
@@ -1104,8 +1108,10 @@ function C.RecipesEnable()
 		for _, c in pairs(a.chars) do
 			Tidy(c, limit)
 		end
-		if type(a.recipeU) ~= "number" or a.recipeU > limit then
-			a.recipeU = nil -- (an impossible stamp would block the account for good)
+		if type(a.recipeU) ~= "number" or a.recipeU > limit or C.realmFix then
+			-- (an impossible stamp would block the account for good; C.realmFix: builds before this one dropped
+			-- every realm-less character's lists they were sent, Chronicle.lua's Realms: everything asked again, once)
+			a.recipeU = nil
 		end
 	end
 	-- My last stamp from a clock that was more than a week ahead once: everything of mine anew.
@@ -1118,8 +1124,8 @@ function C.RecipesEnable()
 			c.tradeU = c.trade and 0
 		end
 		Tidy(c, math.huge)
-		if fromTheFuture then
-			Restamp(c)
+		if fromTheFuture or C.realmFix then
+			Restamp(c) -- (C.realmFix: friends ask for mine again, under the keys they take)
 		end
 	end
 	if store.recipeAlts == nil then
@@ -1128,6 +1134,9 @@ function C.RecipesEnable()
 	-- Only the character I play is shared, and it's another one than last time: its records are stamped
 	-- anew, or friends (further than its old stamps) would never ask for them.
 	local current = C.CurrentKey()
+	if type(store.recipeChar) == "string" then
+		store.recipeChar = LT.NoRealm(store.recipeChar) -- (saved with its realm: the same character)
+	end
 	if not M.db.shareAlts and store.recipeChar and store.recipeChar ~= current and C.Char() then
 		Restamp(C.Char())
 	end

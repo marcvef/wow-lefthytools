@@ -34,6 +34,8 @@ local M = C.module
 --                          only to builds that read it)
 --   J2;c;<acct>;<count>    the answer had count records (just before its end)
 --   J2;e;<acct>;<u>        that's all: you're complete up to u
+-- <char>: the character's key, "Anna-" (no realm: Chronicle.lua's Realms), sent with the realm builds
+-- before this one need there ("Anna-Realm": WireKey) and taken without it (Bare).
 -- A request goes to one friend at a time per account (PENDING_TIMEOUT without progress: another
 -- may answer). An answer holds at most SERVE_MAX records, oldest first; its end says how far that
 -- got, so the rest follows on the next round. Old D2/K2 days still go to builds before these
@@ -258,10 +260,36 @@ end
 -- Records: mine (from store.chars) and friends' (store.book)
 ---------------------------------------------------------------------------
 
+-- A character's key on the way to friends. Kept without a realm ("Anna-", Chronicle.lua's Realms), but
+-- builds before this one take only a key with one (their ValidKey: "^[^%-]+%-.+$"; since the game named
+-- no realm they dropped every "Anna-" they were sent). So every key goes out with the realm those builds
+-- know the character by: the one its key had before (oldRealm), else the game's realm name if it says
+-- one, else WIRE_REALM. They keep the character where they always had it; builds from this one on take
+-- the key without it (LT.NoRealm).
+local WIRE_REALM = "Forever"
+local function WireKey(key, c)
+	local realm = type(c.oldRealm) == "string" and c.oldRealm ~= "" and c.oldRealm or nil
+	if not realm then
+		local game = LT.Value(GetRealmName)
+		realm = type(game) == "string" and game ~= "" and game or WIRE_REALM
+	end
+	return ns.Beacon.Clean(LT.NoRealm(key) .. realm, NAME_BYTES)
+end
+C.WireKey = WireKey -- (Recipes.lua)
+
+-- My character's key on the way to friends.
 local function CharKey(c)
-	return ns.Beacon.Clean((c.name or "?") .. "-" .. (c.realm or ""), NAME_BYTES)
+	return WireKey((c.name or "?") .. "-", c)
 end
 C.CharKey = CharKey
+
+-- A key from a friend without its realm ("Anna-" of "Anna-Realm"), and the realm it had ("" none: a
+-- build before this one, for a character played since the game named no realm).
+local function Bare(key)
+	local bare = LT.NoRealm(key)
+	return bare, key:sub(#bare + 1)
+end
+C.BareKey = Bare -- (Recipes.lua)
 
 local function MyChars()
 	local list, current = {}, C.Char()
@@ -488,7 +516,7 @@ local function Learned(acct)
 	local a = acct ~= C.MyAccount() and store.book[acct]
 	for key, c in pairs(a and a.chars or {}) do
 		if not c.aliasU and HasSurname(c.full) then
-			list[#list + 1] = J("l", acct, key, ns.Beacon.Clean(c.full, NAME_BYTES), c.guid or "")
+			list[#list + 1] = J("l", acct, WireKey(key, c), ns.Beacon.Clean(c.full, NAME_BYTES), c.guid or "")
 		end
 	end
 	return list
@@ -526,7 +554,7 @@ local function StartAnswer(id, acct, since)
 		end
 	else
 		for key, c in pairs(store.book[acct] and store.book[acct].chars or {}) do
-			answer.chars[#answer.chars + 1] = { key, c }
+			answer.chars[#answer.chars + 1] = { WireKey(key, c), c }
 		end
 	end
 end
@@ -591,7 +619,9 @@ local function Answers()
 	end
 end
 
-local function Book(acct, key)
+-- A friend's character in my book (made if new): key without a realm ("Anna-"); realm: the one its key
+-- came with, kept as the one older builds know it by (WireKey).
+local function Book(acct, key, realm)
 	local a = store.book[acct]
 	if not a then
 		a = { u = 0, chars = {} }
@@ -600,8 +630,11 @@ local function Book(acct, key)
 	local c = a.chars[key]
 	if not c then
 		c = { days = {}, news = {} }
-		c.name, c.realm = key:match("^([^%-]+)%-(.+)$")
+		c.name, c.realm = key:match("^([^%-]+)%-"), LT.REALM
 		a.chars[key] = c
+	end
+	if not c.oldRealm and type(realm) == "string" and realm ~= "" and realm ~= WIRE_REALM then
+		c.oldRealm = realm
 	end
 	a.seen = time()
 	return c
@@ -694,10 +727,12 @@ local function DayNumbers(text)
 	return numbers
 end
 
--- A character's key in a record ("Anna-Realm": its first name, or its full name, and its realm), as
--- every build sends it. No escape codes or control characters: the pages show it as a name.
+-- A character's key in a record: its first name, or its full name, a "-" and the realm builds before
+-- this one put there ("Anna-Realm"; WireKey), or none ("Anna-": what they sent for a character played
+-- since the game named no realm). Taken without the realm (Bare). No escape codes or control
+-- characters: the pages show it as a name.
 local function ValidKey(key)
-	return type(key) == "string" and #key <= NAME_BYTES and key:match("^[^%-]+%-.+$") ~= nil and not key:find("[|%c]")
+	return type(key) == "string" and #key <= NAME_BYTES and key:match("^[^%-]+%-") ~= nil and not key:find("[|%c]")
 end
 C.ValidKey = ValidKey
 
@@ -716,13 +751,10 @@ local function StoreName(acct, f)
 	if #f ~= 4 or not ValidKey(key) or not HasSurname(full) or FirstName(full) ~= FirstName(key) then
 		return
 	end
+	key = Bare(key)
 	local c
 	if acct == C.MyAccount() then
-		for _, mine in pairs(store.chars) do
-			if CharKey(mine) == key and mine ~= C.Char() then
-				c = mine
-			end
-		end
+		c = store.chars[key] ~= C.Char() and store.chars[key] or nil
 	elseif Friends()[acct] and store.book[acct] then
 		c = store.book[acct].chars[key]
 	end
@@ -759,12 +791,14 @@ local function Store(id, word, more, now)
 	if not (ValidKey(key) and Plausible(u)) or acct == C.MyAccount() or not Friends()[acct] then
 		return
 	end
+	local realm
+	key, realm = Bare(key)
 	local known = store.book[acct] and store.book[acct].chars[key] ~= nil
 	local changed, newNews = false, false
 	if word == "p" and #f == 9 then
 		local numbers = Numbers(f[7], #PROFILE_FIELDS)
 		-- (last played before the launch: a character of the beta's)
-		local c = numbers and not BeforeLaunch(tonumber(f[6]:match("^%d+$") or "") or 0) and Book(acct, key)
+		local c = numbers and not BeforeLaunch(tonumber(f[6]:match("^%d+$") or "") or 0) and Book(acct, key, realm)
 		if c and u > (c.u or 0) then
 			-- (a level has three digits at most, last played is a time())
 			c.u, c.classFile, c.level, c.last = u, f[4]:match("^%u+$"), tonumber(f[5]:match("^%d%d?%d?$") or ""),
@@ -781,7 +815,7 @@ local function Store(id, word, more, now)
 		local numbers = y and DayNumbers(f[5])
 		local day = y and (y .. "-" .. mo .. "-" .. d)
 		if numbers and day >= Oldest() and day <= date("%Y-%m-%d", C.DayAgo(-1)) and not BeforeLaunch(day) then
-			local c = Book(acct, key)
+			local c = Book(acct, key, realm)
 			local old = c.days[day]
 			if not old or u > (old.u or 0) then
 				local b = { u = u }
@@ -795,8 +829,13 @@ local function Store(id, word, more, now)
 		end
 	elseif word == "n" and #f == 8 then
 		local n, t, k = f[4]:match("^%d+$") and tonumber(f[4]), f[5]:match("^%d+$") and tonumber(f[5]), f[6]
+		if n and realm == "" and n < C.NUMBERS_APART then
+			-- (a build before this one, for a character played since the game named no realm: it numbered
+			-- that record's highlights from 1 again, beside its realm record's; kept apart, Chronicle.lua's Realms)
+			n = n + C.NUMBERS_APART
+		end
 		if n and t and SHAREABLE[k] and t >= C.DayAgo(DAYS_KEPT) and t <= time() + 86400 and not BeforeLaunch(t) then
-			local c = Book(acct, key)
+			local c = Book(acct, key, realm)
 			local old = c.news[n]
 			if not old or u > (old.u or 0) then
 				c.news[n] = { u = u, t = t, k = k, a = ns.Beacon.Clean(f[7], TEXT_BYTES), b = ns.Beacon.Clean(f[8], TEXT_BYTES),
@@ -810,7 +849,7 @@ local function Store(id, word, more, now)
 		-- how Battle.net's news finds it). It must name the character of its key.
 		local full, guid = ns.Beacon.Clean(f[4], NAME_BYTES), ValidGuid(f[5])
 		if full ~= "" and FirstName(full) == FirstName(key) then
-			local c = Book(acct, key)
+			local c = Book(acct, key, realm)
 			if u > (c.aliasU or 0) then
 				c.full, c.guid, c.aliasU = full, guid or c.guid, u
 				changed, newNews = true, true -- (the news shows the name)
@@ -1034,6 +1073,100 @@ local function PruneStep()
 end
 
 ---------------------------------------------------------------------------
+-- No realm in a key (Chronicle.lua's Realms): friends' characters saved under one, merged
+---------------------------------------------------------------------------
+
+-- Fields MergeBookChar sets itself (everything else into doesn't have comes from from).
+local BOOK_MERGED = { days = true, news = true, u = true, profile = true, classFile = true, level = true, last = true, foe = true,
+	zone = true, full = true, guid = true, aliasU = true, trade = true, tradeU = true, recipes = true }
+
+-- A friend's character's two records in one: from (saved under its realm) into into (the realm-less
+-- key's), the way records from friends are merged (Store): newer stamps replace older ones. A day both
+-- have: the more complete one (more time played; the same: the newer), never both added up. Highlights
+-- by number (those of a realm-less key from a build before this one are apart: NUMBERS_APART). The
+-- profile, the full name (its "a" record) and professions: the newer; a name with its surname over one
+-- without. Recipes (Recipes.lua) by list: the newer version.
+local function MergeBookChar(into, from)
+	for day, b in pairs(from.days) do
+		local had = into.days[day]
+		local more, same = 0, false
+		if type(had) == "table" and type(b) == "table" then
+			more = (tonumber(b.played) or 0) - (tonumber(had.played) or 0)
+			same = more == 0 and (tonumber(b.u) or 0) > (tonumber(had.u) or 0)
+		end
+		if type(b) == "table" and (type(had) ~= "table" or more > 0 or same) then
+			into.days[day] = b
+		end
+	end
+	for n, e in pairs(from.news) do
+		local had = into.news[n]
+		if type(e) == "table" and (type(had) ~= "table" or (tonumber(e.u) or 0) > (tonumber(had.u) or 0)) then
+			into.news[n] = e
+		end
+	end
+	if from.profile and (tonumber(from.u) or 0) > (tonumber(into.u) or 0) then
+		into.u, into.profile, into.foe, into.zone = from.u, from.profile, from.foe, from.zone
+		into.classFile = from.classFile or into.classFile
+	end
+	into.classFile = into.classFile or from.classFile
+	into.level = math.max(tonumber(into.level) or 0, tonumber(from.level) or 0)
+	into.level = into.level > 0 and into.level or nil
+	local last = math.max(tonumber(into.last) or 0, tonumber(from.last) or 0)
+	into.last = last > 0 and last or nil
+	local better = HasSurname(from.full) and not HasSurname(into.full)
+	local newer = (tonumber(from.aliasU) or 0) > (tonumber(into.aliasU) or 0) and (HasSurname(from.full) or not HasSurname(into.full))
+	if from.full and (not into.full or better or newer) then
+		into.full, into.aliasU = from.full, from.aliasU or into.aliasU
+		into.guid = from.guid or into.guid
+	end
+	into.guid = into.guid or from.guid
+	if from.trade and (tonumber(from.tradeU) or 0) > (tonumber(into.tradeU) or 0) then
+		into.trade, into.tradeU = from.trade, from.tradeU
+	end
+	if type(from.recipes) == "table" then
+		into.recipes = type(into.recipes) == "table" and into.recipes or {}
+		for line, r in pairs(from.recipes) do
+			local had = into.recipes[line]
+			if type(r) == "table" and (type(had) ~= "table" or (tonumber(r.v) or 0) > (tonumber(had.v) or 0)) then
+				into.recipes[line] = r
+			end
+		end
+	end
+	for field, v in pairs(from) do
+		if into[field] == nil and not BOOK_MERGED[field] then
+			into[field] = v -- (oldRealm, ...)
+		end
+	end
+end
+
+-- An account's characters saved under a realm, each merged into its realm-less key (made if it has
+-- none), unless that's another character (C.SameChar: another GUID): then it stays as it is.
+local function MergeBook(a)
+	local keys = {}
+	for key in pairs(a.chars) do
+		local bare = Bare(key)
+		if bare ~= key then
+			keys[#keys + 1] = key
+		end
+	end
+	table.sort(keys) -- (the same result whatever order pairs gives)
+	for _, key in ipairs(keys) do
+		local from = a.chars[key]
+		local bare, realm = Bare(key)
+		local into = a.chars[bare]
+		if not into or C.SameChar(into, from) then
+			from.oldRealm = from.oldRealm or (realm ~= WIRE_REALM and realm or nil)
+			if into then
+				MergeBookChar(into, from)
+			else
+				into = from
+			end
+			a.chars[bare], a.chars[key] = into, nil
+		end
+	end
+end
+
+---------------------------------------------------------------------------
 -- The tick (Chronicle.lua's, once a second) and switching on and off
 ---------------------------------------------------------------------------
 
@@ -1159,10 +1292,14 @@ function C.SyncEnable()
 	if fromTheFuture then
 		store.myU = nil
 	end
+	-- (C.realmFix, Chronicle.lua's Realms: my records went to realm-less keys, or this build starts for the
+	-- first time. Builds before it dropped every realm-less record they were sent but counted it, so
+	-- friends hold my journal "complete" without those: everything of mine is stamped anew, and every
+	-- friend's journal is asked for again, once.)
 	for _, c in pairs(store.chars) do
 		C.Fill(c)
 		Upgrade(c)
-		if fromTheFuture then
+		if fromTheFuture or C.realmFix then
 			Restamp(c)
 		end
 	end
@@ -1172,18 +1309,25 @@ function C.SyncEnable()
 	for acct, a in pairs(store.book) do
 		a.chars = type(a.chars) == "table" and a.chars or {}
 		for key, c in pairs(a.chars) do
-			if not ValidKey(key) then
+			if not ValidKey(key) or type(c) ~= "table" then
 				a.chars[key] = nil -- (from before records were checked this closely)
 			else
-				c.days, c.news = c.days or {}, c.news or {}
-				c.name, c.realm = key:match("^([^%-]+)%-(.+)$")
-				Prune(c)
+				c.days = type(c.days) == "table" and c.days or {}
+				c.news = type(c.news) == "table" and c.news or {}
 			end
 		end
+		MergeBook(a)
+		for key, c in pairs(a.chars) do
+			c.name, c.realm = key:match("^([^%-]+)%-"), LT.REALM
+			Prune(c)
+		end
 		Cap(a) -- (saved before there was a cap: the most recently played stay)
-		if type(a.u) ~= "number" or a.u > time() + 7 * 86400 then
+		if type(a.u) ~= "number" or a.u > time() + 7 * 86400 or C.realmFix then
 			a.u = 0 -- (an impossible stamp would block the account for good: everything is asked again)
 		end
+	end
+	if type(store.sharedChar) == "string" then
+		store.sharedChar = LT.NoRealm(store.sharedChar) -- (saved with its realm: the same character)
 	end
 	if (store.identity or 0) < 1 then
 		C.JoinCharacters()

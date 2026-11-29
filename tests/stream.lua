@@ -575,7 +575,7 @@ do
 		local xp = floatWith("+120 XP")
 		check(xp and (xp.anchor == win.Foes.Hero or xp.anchor.mob and xp.anchor.mob.name == "Defias Pillager") and win.Kills:GetText() == "1 kill",
 			"my killing blow: +120 XP floats up (from its model if it's in the row, else from mine), 1 kill at the top")
-		local chronicled = LefthyToolsChronicleDB.chars["Lefthy-Realmy"].stats -- (Chronicle counts loot too: not this test's)
+		local chronicled = LefthyToolsChronicleDB.chars["Lefthy-"].stats -- (Chronicle counts loot too: not this test's)
 		local loot2 = chronicled.loot2
 		Fire("CHAT_MSG_LOOT", LOOT_ITEM_SELF:format(ItemLink(2589))) -- (Linen Cloth: not green)
 		Fire("CHAT_MSG_LOOT", LOOT_ITEM_SELF:format(ItemLink(2075)))
@@ -1327,7 +1327,7 @@ do
 	-- said after its name, in gold, and floats a little bigger and longer. (Creatures the Bestiary's
 	-- own tests don't use: it keeps what it read of the database.)
 	;(function()
-		local chronicled = LefthyToolsChronicleDB.chars["Lefthy-Realmy"].stats -- (Chronicle counts loot too: not this test's)
+		local chronicled = LefthyToolsChronicleDB.chars["Lefthy-"].stats -- (Chronicle counts loot too: not this test's)
 		local loot2 = chronicled.loot2
 		LefthyToolsDropData = { source = "test", mobs = { [9001] = "2075:2:40,2589:1:5000", [9002] = "2075:2:2500" } }
 		LefthyToolsBestiaryDB.mobs[9003] = { kills = 100, money = 0, items = { [2075] = { 1, 1, 2, "Priest's Mace" } } }

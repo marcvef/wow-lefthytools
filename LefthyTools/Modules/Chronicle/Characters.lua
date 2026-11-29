@@ -4,8 +4,8 @@ local C = ns.Chronicle
 
 -- Who is who: Battle.net accounts and characters, whatever named them. An account (a Battle.net
 -- account, its BattleTag) goes by an 8-hex hash of its BattleTag, my friends' only (C.FriendAccounts).
--- A character goes by its journal's key (the first name and realm, "Anna-Realm", as every build sends
--- it), while Battle.net, Beacon's live news and older builds' days name it by the name the game shows
+-- A character goes by its journal's key (the first name and a "-", "Anna-": no realm, Chronicle.lua's
+-- Realms), while Battle.net, Beacon's live news and older builds' days name it by the name the game shows
 -- ("Anna Brook": first name and surname). Here they're matched (FindBook, Learn; Battle.net's friend
 -- list teaches the full names, Meet), and the lists every page and the chat use are built: every
 -- character once (C.Characters), every account once with its characters added up (C.Accounts), and
@@ -106,8 +106,8 @@ end
 
 -- A character in WoW: Forever has a first name and a surname: UnitName gives them apart (the
 -- surname as its second return), the game shows them together ("Anna Brook"), and so does
--- Battle.net (characterName: Beacon's peer.name). Journals go by the first name and realm
--- ("Anna-Realm", the key every build sends), Beacon's live news and older builds' days
+-- Battle.net (characterName: Beacon's peer.name). Journals go by the first name ("Anna-", the key
+-- every build knows, without the realm builds before 2026-11 had in it), Beacon's live news and older builds' days
 -- (store.friends, store.friendStats) by the full name. So they're matched here, and every page
 -- shows each character once, by its full name: by GUID; else by the full name (from its author:
 -- the "a" record, or learned from Battle.net); else by the first name while its journal doesn't
@@ -120,7 +120,7 @@ end
 -- of it ("In forever you have to have two"), and a hover or a line under the list says
 -- when the rest comes.
 
--- "Anna" of "Anna Brook" or "Anna-Realm"; whether a name is "Anna Brook", not "Anna" (Core's LT.Names).
+-- "Anna" of "Anna Brook" or "Anna-"; whether a name is "Anna Brook", not "Anna" (Core's LT.Names).
 local FirstName, HasSurname = ns.LT.Names.First, ns.LT.Names.HasSurname
 C.FirstName, C.HasSurname = FirstName, HasSurname
 
@@ -314,7 +314,7 @@ end
 
 -- Once (store.identity), for what was saved before characters were matched: older builds' days and
 -- the live feed were kept by the full name Battle.net gives ("Anna Brook"), journals by the first
--- name ("Anna-Realm"), so a character showed up twice and its days counted twice. Each finds its
+-- name ("Anna-"), so a character showed up twice and its days counted twice. Each finds its
 -- journal's character now: its account is noted, and the journal learns the full name. Days saved
 -- before their account was noted with them are matched over all the journals kept, only where
 -- exactly one character fits (first name, class, and the days both have agree). Nothing is deleted
@@ -368,7 +368,7 @@ end
 -- Every character, once: mine (store.chars), my friends' from their journals (the book; with the days
 -- their older builds sent live, store.friendStats, where the journal has none), and characters only
 -- known from such days. Each: { key, name (the full name the game shows), partial (only the first
--- name is known: shown marked), realm, classFile, level, me, current (the one I play), online,
+-- name is known: shown marked), classFile, level, me, current (the one I play), online,
 -- accountOnline (one of its account's characters is), last, days, profile, foe, zone, acct, account
 -- (its BattleTag's name), news, legacy }. Mine first (the one I play first), then my friends', by
 -- name. Graphs, leaderboards and lists go by these: a character is never also shown as part of
@@ -378,7 +378,7 @@ function C.Characters()
 	local myAcct, myTag = C.MyAccount(), MyTag()
 	for key, c in pairs(store.chars) do
 		C.Fill(c)
-		list[#list + 1] = { key = "me:" .. key, name = C.NameOf(c), partial = C.Partial(c), realm = c.realm, classFile = c.classFile,
+		list[#list + 1] = { key = "me:" .. key, name = C.NameOf(c), partial = C.Partial(c), classFile = c.classFile,
 			level = c.level, me = true, current = c == current, online = c == current, accountOnline = true,
 			last = c == current and time() or (c.session and c.session.last) or 0, days = c.daily, profile = C.ProfileNumbers(c),
 			foe = C.Top(c.killers), zone = C.Top(c.zoneTime), acct = myAcct, account = myTag }
@@ -425,7 +425,7 @@ function C.Characters()
 							days[day] = b
 						end
 					end
-					list[#list + 1] = { key = key, name = C.NameOf(c), partial = C.Partial(c), realm = c.realm, classFile = c.classFile,
+					list[#list + 1] = { key = key, name = C.NameOf(c), partial = C.Partial(c), classFile = c.classFile,
 						level = level, online = online[key] or false, accountOnline = onlineAccounts[acct] or false, last = LastPlayed(last, days),
 						days = days, profile = c.profile, foe = c.foe, zone = c.zone, acct = acct, account = C.AccountLabel(acct),
 						news = c.news }

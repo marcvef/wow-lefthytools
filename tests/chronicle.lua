@@ -10,7 +10,7 @@ local mark, pmark
 
 section("Chronicle: recording")
 local CH, CDB = ns.Chronicle, LefthyToolsChronicleDB
-local me = CDB and CDB.chars["Lefthy-Realmy"]
+local me = CDB and CDB.chars["Lefthy-"]
 local function lastEvent(kind)
 	for i = #me.events, 1, -1 do if me.events[i].k == kind then return me.events[i] end end
 end
@@ -19,7 +19,7 @@ local function friendsOnline() -- mocked friends only talk when told to; Beacon 
 	Advance(0.15)
 end
 do
-	check(LT:GetModule("chronicle").enabled and me and me.classFile == "ROGUE" and me.race == "Human" and me.realm == "Realmy",
+	check(LT:GetModule("chronicle").enabled and me and me.classFile == "ROGUE" and me.race == "Human" and me.realm == "Realmy" and CH.CurrentKey() == "Lefthy-",
 		"on by default; a record for this character")
 	check(me.stats.sessions == 1, "one session since login, got " .. tostring(me.stats.sessions))
 	Fire("PLAYER_ENTERING_WORLD", false, true) -- a /reload
@@ -466,7 +466,7 @@ do
 	check(draws == 1, "but within 10 s (at most once)")
 	CH.Graphs.Draw = draw
 	-- A second character: the window is about the person, so its numbers join mine (its level stays its own).
-	CDB.chars["Alty-Realmy"] = { name = "Alty", full = "Alty", realm = "Realmy", classFile = "MAGE", level = 12, -- (played with this build)
+	CDB.chars["Alty-"] = { name = "Alty", full = "Alty", realm = "Realmy", classFile = "MAGE", level = 12, -- (played with this build)
 		events = { { t = time(), k = "level", level = 12 } }, stats = { quests = 7, afk = 600, played = 1200 },
 		daily = { [date("%Y-%m-%d", time() - 86400)] = { played = 1800, xp = 100, quests = 1, kills = 2, deaths = 0, afk = 300 } } }
 	-- The picker: our own dropdown (a Blizzard menu opened from addon code taints gamepad mode).
@@ -728,7 +728,7 @@ do
 	anna("J2;d;" .. zed .. ";Zed-Realmy;4100;" .. yesterday .. ";1,1,1,1,1,1,1,1,1,1,1,1,1,1")
 	Advance(1.3)
 	local book = CDB.book
-	local c = book[carl] and book[carl].chars["Carl-Realmy"]
+	local c = book[carl] and book[carl].chars["Carl-"]
 	check(c and c.classFile == "ROGUE" and c.level == 18 and c.profile.played == 360000 and c.profile.quests == 140
 		and c.foe == "Hogger" and c.zone == "Westfall", "Carl's profile, kept (minutes back to seconds)")
 	local cd = c and c.days[date("%Y-%m-%d", time() - 86400)]
@@ -846,7 +846,7 @@ do
 		return n
 	end
 	local tags = drawnTimes("|cff80c0ffCarl|r") -- (his BattleTag's name is Carl too)
-	check(CDB.book[annaAcct].chars["Annalt-Realmy"] and not drawn("Annalt") and drawnTimes("Carl|r") - tags == 1
+	check(CDB.book[annaAcct].chars["Annalt-"] and not drawn("Annalt") and drawnTimes("Carl|r") - tags == 1
 		and drawnTimes("Carlbank|r") == 1 and tags == 2,
 		"a row per character, its BattleTag beside it: Anna is online, so her other character isn't under not online; Carl's two are, his BattleTag on each")
 	-- Me among them: online, marked (you); a click: my graphs.
@@ -875,7 +875,7 @@ do
 		ordered = ordered and (a.level > b.level or (a.level == b.level and a.name <= b.name))
 	end
 	check(ordered, "not online: the highest level first, then by name, got " .. #rows .. " rows")
-	CDB.book[annaAcct].chars["Annalt-Realmy"] = nil
+	CDB.book[annaAcct].chars["Annalt-"] = nil
 	local carlRow, annaRow
 	for i = 1, canvas.used.hover do
 		local f = canvas.pools.hover[i]
@@ -1084,7 +1084,7 @@ do
 	end
 	check(#levels == 1 and levels[1] == "Anna Brook", "her level-up is in the news once (live and synced), by her full name, got "
 		.. table.concat(levels, ", "))
-	local annaBook = CDB.book[annaAcct].chars["Anna-Realmy"]
+	local annaBook = CDB.book[annaAcct].chars["Anna-"]
 	check(annaBook.full == "Anna Brook" and annaBook.guid == "Player-1-11" and CDB.friendStats["Anna Brook"].acct == annaAcct,
 		"her journal learns her full name and GUID from Battle.net; her live days know her account")
 	local chars = CH.Characters()
@@ -1099,7 +1099,7 @@ do
 
 	-- An older build's saved data, from before characters were matched: days and news kept by the
 	-- full name, without the account (as builds before this one saved them), joined once when Chronicle starts.
-	local carlBook, carlbank = CDB.book[carl].chars["Carl-Realmy"], CDB.book[carl].chars["Carlbank-Realmy"]
+	local carlBook, carlbank = CDB.book[carl].chars["Carl-"], CDB.book[carl].chars["Carlbank-"]
 	carlBook.full, carlbank.full = nil, nil
 	local death = carlBook.news[2]
 	CDB.friendStats["Carl Vale"] = { classFile = "ROGUE", level = 18, updated = time() - 7200,
@@ -1111,7 +1111,7 @@ do
 	-- Two friends with a "Bob": a "Bob Stone" without an account could be either, so he's neither.
 	local function bobChar() return { name = "Bob", realm = "Realmy", classFile = "WARRIOR", u = 1, news = {},
 		days = { [yesterday] = { played = 600, xp = 1, quests = 0, kills = 0, deaths = 0, levels = 0 } } } end
-	CDB.book[annaAcct].chars["Bob-Realmy"], CDB.book[carl].chars["Bob-Realmy"] = bobChar(), bobChar()
+	CDB.book[annaAcct].chars["Bob-"], CDB.book[carl].chars["Bob-"] = bobChar(), bobChar()
 	CDB.friendStats["Bob Stone"] = { classFile = "WARRIOR", level = 9, updated = time() - 7200,
 		days = { [yesterday] = { played = 600, xp = 1, quests = 0, kills = 0, deaths = 0, levels = 0 } } }
 	table.insert(CDB.friends, 1, { t = death.t, name = "Carl Vale", classFile = "ROGUE", k = "death", foe = "Hogger", where = "Elwynn Forest" })
@@ -1123,7 +1123,7 @@ do
 	check(CDB.identity == 1 and CDB.friendStats["Carl Vale"].acct == carl and carlBook.full == "Carl Vale" and liveDeath.acct == carl,
 		"once: an older build's days find their character's journal (it learns the full name), the live news too")
 	check(not CDB.friendStats["Carlbank Moor"].acct and not carlbank.full and not CDB.friendStats["Cedric Vale"].acct
-		and not CDB.friendStats["Bob Stone"].acct and not CDB.book[annaAcct].chars["Bob-Realmy"].full and not CDB.book[carl].chars["Bob-Realmy"].full,
+		and not CDB.friendStats["Bob Stone"].acct and not CDB.book[annaAcct].chars["Bob-"].full and not CDB.book[carl].chars["Bob-"].full,
 		"never two characters taken for one: days that disagree, no journal of his, two that could be him")
 	chars = CH.Characters()
 	local carlVale
@@ -1147,7 +1147,7 @@ do
 	lefthy("enable chronicle")
 	check(not CDB.friendStats["Carlbank Vale"].acct, "the joining runs once")
 	CDB.friendStats["Carlbank Vale"], CDB.friendStats["Carlbank Moor"], CDB.friendStats["Cedric Vale"], CDB.friendStats["Bob Stone"] = nil, nil, nil, nil
-	CDB.book[annaAcct].chars["Bob-Realmy"], CDB.book[carl].chars["Bob-Realmy"] = nil, nil
+	CDB.book[annaAcct].chars["Bob-"], CDB.book[carl].chars["Bob-"] = nil, nil
 
 	-- Full names on the wire: "a" records (older builds ignore words they don't know), with the
 	-- profile's stamp; the key stays the first name's, so older builds see what they always saw.
@@ -1168,7 +1168,7 @@ do
 	MY_SURNAME = "Mirewood"
 	lefthy("enable chronicle")
 	Advance(1.3)
-	check(CH.CurrentKey() == "Lefthy-Realmy" and me.full == "Lefthy Mirewood" and me.guid == "Player-1-0",
+	check(CH.CurrentKey() == "Lefthy-" and me.full == "Lefthy Mirewood" and me.guid == "Player-1-0",
 		"my character: the full name and GUID kept, the key the first name's (the one friends' builds know)")
 	anna("J2;h;" .. annaAcct)
 	mark = #GAMEDATA + 1
@@ -1184,15 +1184,15 @@ do
 	MY_GUID, MY_SURNAME = "Player-1-500", "Brightwater"
 	lefthy("enable chronicle")
 	Advance(1.3)
-	local other = CDB.chars["Lefthy Brightwater-Realmy"]
-	check(CH.CurrentKey() == "Lefthy Brightwater-Realmy" and other and other.name == "Lefthy Brightwater" and me.full == "Lefthy Mirewood",
+	local other = CDB.chars["Lefthy Brightwater-"]
+	check(CH.CurrentKey() == "Lefthy Brightwater-" and other and other.name == "Lefthy Brightwater" and me.full == "Lefthy Mirewood",
 		"my alt with the same first name isn't taken for me: its own record, by its full name")
 	lefthy("disable chronicle")
 	MY_GUID, MY_SURNAME = nil, "Mirewood"
 	lefthy("enable chronicle")
 	Advance(1.3)
-	check(CH.CurrentKey() == "Lefthy-Realmy", "and back on mine")
-	CDB.chars["Lefthy Brightwater-Realmy"] = nil
+	check(CH.CurrentKey() == "Lefthy-", "and back on mine")
+	CDB.chars["Lefthy Brightwater-"] = nil
 
 	-- Every page: one row per character, by the name the game shows.
 	CH.Open("news")
@@ -1267,10 +1267,10 @@ do
 	Advance(1.3)
 	local corin
 	for _, c in ipairs(CH.Characters()) do
-		if c.key == "book:" .. carl .. ":Corin-Realmy" then corin = c end
+		if c.key == "book:" .. carl .. ":Corin-" then corin = c end
 	end
 	check(corin and corin.name == "Corin" and corin.partial, "only its first name is known: partial")
-	check(not CH.Characters()[1].partial and CDB.book[CH.Hash("Annie#1234")].chars["Anna-Realmy"].full == "Anna Brook",
+	check(not CH.Characters()[1].partial and CDB.book[CH.Hash("Annie#1234")].chars["Anna-"].full == "Anna Brook",
 		"the one I play isn't (UnitName); a surname known isn't taken back by a name without (Battle.net's \"Anna\" again)")
 	-- Every page: the first name with a muted mark; a hover, or a line under the list, says when the rest comes.
 	CH.Open("friends")
@@ -1295,7 +1295,7 @@ do
 	win.Picker.List:Hide()
 	check(entry and entry:find("Corin|r" .. unsure .. " |cffcccccc9|r", 1, true), "the dropdown: marked, got " .. tostring(entry))
 	-- An alt of mine not played since this build: its full name comes when I log in on it.
-	CDB.chars["Oldalt-Realmy"] = { name = "Oldalt", realm = "Realmy", classFile = "WARRIOR", level = 5,
+	CDB.chars["Oldalt-"] = { name = "Oldalt", realm = "Realmy", classFile = "WARRIOR", level = 5,
 		events = { { t = time(), k = "level", level = 5 } } }
 	local mine = "|cff888888?|r  |cff888888Surname not known yet: it shows once you log in on the character.|r"
 	win.Tabs.timeline:Click()
@@ -1304,8 +1304,8 @@ do
 		"my timeline: the alt marked, the one I play not, and what the mark means")
 	win.Tabs.stats:Click()
 	check(win.Text:GetText():find("Oldalt|r" .. unsure, 1, true) and win.Text:GetText():sub(-#mine) == mine, "my statistics: the same")
-	CDB.chars["Oldalt-Realmy"] = nil
-	CDB.book[carl].chars["Corin-Realmy"] = nil
+	CDB.chars["Oldalt-"] = nil
+	CDB.book[carl].chars["Corin-"] = nil
 	win:Hide()
 end
 
@@ -1321,7 +1321,7 @@ do
 	profile("Cora-Realmy", 9501, "PRIEST")
 	Advance(1.3)
 	local book = CDB.book[carl].chars
-	local corin, cora = book["Corin-Realmy"], book["Cora-Realmy"]
+	local corin, cora = book["Corin-"], book["Cora-"]
 	check(corin and cora and not corin.full and not cora.full, "two of Carl's characters from an older build's journal: first names only")
 	-- Carl comes online on his second game account, without LefthyTools: Battle.net still says who.
 	-- (The walk runs on the tick every 30 s; called here, so the clock stays.)
@@ -1337,7 +1337,7 @@ do
 	end
 	online("Corin Vale", "PALADIN")
 	local item
-	for _, c in ipairs(CH.Characters()) do if c.key == "book:" .. carl .. ":Corin-Realmy" then item = c end end
+	for _, c in ipairs(CH.Characters()) do if c.key == "book:" .. carl .. ":Corin-" then item = c end end
 	check(corin.full == "Corin Vale" and corin.guid == "Player-1-933" and item and item.name == "Corin Vale" and not item.partial,
 		"online on it (another game account of his, no LefthyTools): its surname and GUID, the mark gone")
 	online("Cora Vale", "PRIEST", { wowProjectID = 2, playerGuid = "Player-1-934" })
@@ -1351,7 +1351,7 @@ do
 	online(SECRET, "PRIEST")
 	check(ok and cora.full == "Cora", "what can't be read (a secret) is skipped, nothing breaks")
 	carlFriend[2] = nil
-	book["Corin-Realmy"], book["Cora-Realmy"] = nil, nil
+	book["Corin-"], book["Cora-"] = nil, nil
 end
 
 section("Chronicle: friends pass on the surnames they learned")
@@ -1369,8 +1369,8 @@ do
 	profile(carl, "Cora-Realmy", 9601, "PRIEST")
 	profile(annaAcct, "Annalt-Realmy", 9602, "MAGE")
 	Advance(1.3)
-	local corin, cora, annalt = CDB.book[carl].chars["Corin-Realmy"], CDB.book[carl].chars["Cora-Realmy"],
-		CDB.book[annaAcct].chars["Annalt-Realmy"]
+	local corin, cora, annalt = CDB.book[carl].chars["Corin-"], CDB.book[carl].chars["Cora-"],
+		CDB.book[annaAcct].chars["Annalt-"]
 	-- Bob's client saw Corin and Annalt online (Battle.net): it says so, without a stamp of their author's.
 	bob("J2;l;" .. carl .. ";Corin-Realmy;Corin Vale;Player-1-933")
 	bob("J2;l;" .. carl .. ";Corin-Realmy;Corin Other;")
@@ -1392,7 +1392,7 @@ do
 	for _, m in ipairs(GameDataTo(12, mark)) do
 		if m:find("^J2;[pdnal];" .. carl .. ";") then about = about + 1 end
 	end
-	local carlbank = CDB.book[carl].chars["Carlbank-Realmy"]
+	local carlbank = CDB.book[carl].chars["Carlbank-"]
 	check(sentTo(12, mark, "J2;l;" .. carl .. ";Corin-Realmy;Corin Vale;Player-1-933")[1] and count == about
 		and not (carlbank and carlbank.aliasU and sentTo(12, mark, "J2;l;" .. carl .. ";Carlbank-Realmy")[1]),
 		"an answer carries the names learned, counted (got " .. count .. " for " .. about .. ")")
@@ -1427,13 +1427,13 @@ do
 	check(sentTo(11, mark, "J2;l;" .. annaAcct .. ";Annalt-Realmy;Annalt Brook;")[1], "the build that reads them gets them")
 	peers()[11].version, peers()[12].version = annaVersion, bobVersion
 	-- And mine: an alt not played since this build learns its surname, and sends it on as its own.
-	CDB.chars["Oldalt-Realmy"] = { name = "Oldalt", realm = "Realmy", classFile = "WARRIOR", level = 5, events = {}, daily = {} }
-	CH.Fill(CDB.chars["Oldalt-Realmy"])
+	CDB.chars["Oldalt-"] = { name = "Oldalt", realm = "Realmy", classFile = "WARRIOR", level = 5, events = {}, daily = {} }
+	CH.Fill(CDB.chars["Oldalt-"])
 	local before = CDB.myU
 	anna("J2;l;" .. mine .. ";Oldalt-Realmy;Oldalt Mirewood;Player-1-78")
 	anna("J2;l;" .. mine .. ";Lefthy-Realmy;Lefthy Otherone;")
 	Advance(1.3)
-	local oldalt = CDB.chars["Oldalt-Realmy"]
+	local oldalt = CDB.chars["Oldalt-"]
 	check(oldalt.full == "Oldalt Mirewood" and oldalt.guid == "Player-1-78" and me.full == "Lefthy",
 		"my alt takes the surname a friend saw; the one I play doesn't (UnitName says)")
 	mark = #GAMEDATA + 1
@@ -1441,8 +1441,8 @@ do
 	Advance(3)
 	check(sentTo(11, mark, "J2;a;" .. mine .. ";Oldalt-Realmy;")[1] and sentTo(11, mark, "J2;a;" .. mine .. ";Oldalt-Realmy;")[1]:find(";Oldalt Mirewood;Player%-1%-78$"),
 		"and friends get it from me as my own (\"a\", with its profile's stamp)")
-	CDB.chars["Oldalt-Realmy"] = nil
-	CDB.book[carl].chars["Corin-Realmy"], CDB.book[carl].chars["Cora-Realmy"], CDB.book[annaAcct].chars["Annalt-Realmy"] = nil, nil, nil
+	CDB.chars["Oldalt-"] = nil
+	CDB.book[carl].chars["Corin-"], CDB.book[carl].chars["Cora-"], CDB.book[annaAcct].chars["Annalt-"] = nil, nil, nil
 end
 
 section("Chronicle: a death counts once")
@@ -1492,7 +1492,7 @@ end
 section("Chronicle: a broken tick doesn't run every frame")
 do
 	local C = ns.Chronicle
-	local c = C.Store().chars["Lefthy-Realmy"]
+	local c = C.Store().chars["Lefthy-"]
 	-- Chronicle's own part of the tick fails (a broken record; other files' hooks are guarded, see the
 	-- end of this file): it still runs once a second, not every frame.
 	local ticks, stats = C.ticks, c.stats
@@ -1568,7 +1568,7 @@ end
 section("Chronicle: spring cleaning")
 do -- (clock-neutral: no Advance)
 	local carl = CH.Hash("Carl#3456")
-	local carlBook = CDB.book[carl].chars["Carl-Realmy"]
+	local carlBook = CDB.book[carl].chars["Carl-"]
 	-- While you were away: a profession learned has no skill level, only its milestones have.
 	anna("J2;n;" .. carl .. ";Carl-Realmy;9700;50;" .. time() .. ";profession;Herbalism;")
 	anna("J2;n;" .. carl .. ";Carl-Realmy;9701;51;" .. time() .. ";profession;Mining;150")
@@ -1593,12 +1593,12 @@ do -- (clock-neutral: no Advance)
 	fromAnna("p", carl .. ";Carlfine-Realmy;9714;ROGUE;9;" .. time() .. ";" .. numbers .. ";;")
 	fromAnna("d", carl .. ";Carlfine-Realmy;9715;" .. today .. ";1440,300,5,20,1,1,1440,9,1,1000,0,0,0,10")
 	local chars = CDB.book[carl].chars
-	check(not chars["|Tx:300|t-Realmy"] and not chars["Carlhuge-Realmy"] and not chars["Carlday-Realmy"]
-		and not (chars["Carlold-Realmy"] and chars["Carlold-Realmy"].level),
+	check(not chars["|Tx:300|t-"] and not chars["Carlhuge-"] and not chars["Carlday-"]
+		and not (chars["Carlold-"] and chars["Carlold-"].level),
 		"a friend's journal: no escape codes in a name, no numbers of 20 digits, no 25 hours in a day, no level 99999")
-	check(chars["Carlfine-Realmy"] and chars["Carlfine-Realmy"].profile and chars["Carlfine-Realmy"].days[date("%Y-%m-%d")],
+	check(chars["Carlfine-"] and chars["Carlfine-"].profile and chars["Carlfine-"].days[date("%Y-%m-%d")],
 		"what a real client sends is kept (a whole day played, a whole day AFK)")
-	chars["Carlfine-Realmy"], chars["Carlold-Realmy"] = nil, nil
+	chars["Carlfine-"], chars["Carlold-"] = nil, nil
 	-- My clock was weeks ahead once: friends drop every record of mine stamped after it, and every new
 	-- stamp went on from it. Switched on again, everything of mine is stamped anew from now.
 	CDB.myU = time() + 30 * 86400
@@ -1617,10 +1617,10 @@ do -- (clock-neutral: no Advance)
 	fromAnna("d", carl .. ";Carl Moor-Realmy;9720;" .. today .. ";30,300,5,20,1,1,0,9,1,1000,0,0,0,10")
 	fromAnna("l", carl .. ";Carl Moor-Realmy;Carl Other;")
 	local moor
-	for _, c in ipairs(CH.Characters()) do if c.key == "book:" .. carl .. ":Carl Moor-Realmy" then moor = c end end
+	for _, c in ipairs(CH.Characters()) do if c.key == "book:" .. carl .. ":Carl Moor-" then moor = c end end
 	check(moor and moor.name == "Carl Moor" and not moor.partial, "a character keyed by its full name isn't marked: the key says the surname")
-	check(not chars["Carl Moor-Realmy"].full, "... and no other name learned replaces it")
-	chars["Carl Moor-Realmy"] = nil
+	check(not chars["Carl Moor-"].full, "... and no other name learned replaces it")
+	chars["Carl Moor-"] = nil
 end
 
 section("Chronicle: a hook that fails doesn't stop the tick")
@@ -1669,21 +1669,21 @@ do
 	local chars = CDB.book[dora].chars
 	check(C.Count(chars) == 30, "30 characters of an account are kept, got " .. C.Count(chars))
 	fromAnna("d", dora .. ";Doranew-Realmy;9831;" .. day(2) .. ";" .. numbers)
-	check(C.Count(chars) == 30 and chars["Doranew-Realmy"] and not chars["Dora30-Realmy"] and chars["Dora29-Realmy"],
+	check(C.Count(chars) == 30 and chars["Doranew-"] and not chars["Dora30-"] and chars["Dora29-"],
 		"a 31st: the least recently played goes")
 	fromAnna("d", dora .. ";Doraold-Realmy;9832;" .. day(29) .. ";" .. numbers)
-	check(C.Count(chars) == 30 and not chars["Doraold-Realmy"] and chars["Dora29-Realmy"],
+	check(C.Count(chars) == 30 and not chars["Doraold-"] and chars["Dora29-"],
 		"one played longer ago than all of them isn't kept")
 	fromAnna("d", dora .. ";Dora1-Realmy;9833;" .. day(1) .. ";" .. numbers)
-	check(C.Count(chars) == 30 and chars["Dora1-Realmy"].days[date("%Y-%m-%d", C.DayAgo(1))], "a character it has: just its record")
+	check(C.Count(chars) == 30 and chars["Dora1-"].days[date("%Y-%m-%d", C.DayAgo(1))], "a character it has: just its record")
 	-- Saved before there was a cap: cut down on start, the least recently played first, nothing else lost.
 	for i = 1, 5 do
-		chars["Doraextra" .. i .. "-Realmy"] = { name = "Doraextra" .. i, realm = "Realmy", last = time() - 40 * 86400, days = {}, news = {},
+		chars["Doraextra" .. i .. "-"] = { name = "Doraextra" .. i, realm = "Realmy", last = time() - 40 * 86400, days = {}, news = {},
 			profile = { played = 60 } }
 	end
-	chars["Dorafresh-Realmy"] = { name = "Dorafresh", realm = "Realmy", last = time() - 60, days = {}, news = {}, profile = { played = 60 } }
+	chars["Dorafresh-"] = { name = "Dorafresh", realm = "Realmy", last = time() - 60, days = {}, news = {}, profile = { played = 60 } }
 	local carls = C.Count(CDB.book[carl].chars)
-	local today = chars["Dora1-Realmy"].days[date("%Y-%m-%d")]
+	local today = chars["Dora1-"].days[date("%Y-%m-%d")]
 
 	-- The feed: each kind of news keeps a share of its own (300 in all), so a busy quest day can't
 	-- push out a boss kill. A feed saved as one list of 300 before: cut down to the shares on start.
@@ -1713,8 +1713,8 @@ do
 	end
 	lefthy("disable chronicle")
 	lefthy("enable chronicle")
-	check(C.Count(chars) == 30 and chars["Dorafresh-Realmy"] and not chars["Dora29-Realmy"] and not chars["Doraextra1-Realmy"]
-		and not chars["Doraextra5-Realmy"] and chars["Doranew-Realmy"] and chars["Dora1-Realmy"].days[date("%Y-%m-%d")] == today
+	check(C.Count(chars) == 30 and chars["Dorafresh-"] and not chars["Dora29-"] and not chars["Doraextra1-"]
+		and not chars["Doraextra5-"] and chars["Doranew-"] and chars["Dora1-"].days[date("%Y-%m-%d")] == today
 		and C.Count(CDB.book[carl].chars) == carls,
 		"saved before the cap: the least recently played go on start, the rest (and other accounts) stay as they were")
 	local n = kinds()
@@ -1813,7 +1813,7 @@ do
 	row._scripts.OnLeave(row)
 	local book = CDB.book[carl].chars
 	for i = 1, 12 do
-		book["Carlalt" .. i .. "-Realmy"] = { name = "Carlalt" .. i, realm = "Realmy", classFile = "ROGUE", level = i, news = {},
+		book["Carlalt" .. i .. "-"] = { name = "Carlalt" .. i, realm = "Realmy", classFile = "ROGUE", level = i, news = {},
 			days = { [date("%Y-%m-%d")] = { played = 60 * i } } }
 	end
 	CH.Open("friends")
@@ -1829,7 +1829,7 @@ do
 		and TOOLTIP.lines[at + 11] == "   |cff888888... and 4 more|r",
 		"many: one per line, the most played first, at most 10 (and how many more), got " .. listed)
 	row._scripts.OnLeave(row)
-	for i = 1, 12 do book["Carlalt" .. i .. "-Realmy"] = nil end
+	for i = 1, 12 do book["Carlalt" .. i .. "-"] = nil end
 
 	-- The Friends page redraws every 5 s. The row under a resting mouse isn't hidden for it (that
 	-- closed its tooltip, and the game opens it again only when the mouse moves): its tooltip stays,
@@ -1843,17 +1843,17 @@ do
 	row.Hide = function(self) hidden = true; return hide(self) end
 	local draws, drawTables = 0, C.Graphs.DrawTables
 	C.Graphs.DrawTables = function(...) draws = draws + 1; return drawTables(...) end
-	book["Carl-Realmy"].level = 19 -- (to see the tooltip filled anew)
+	book["Carl-"].level = 19 -- (to see the tooltip filled anew)
 	Advance(6.5)
 	check(draws >= 1 and not hidden and TOOLTIP.shown and TOOLTIP.owner == row and TOOLTIP.title:find("Carl Vale|r", 1, true)
-		and tooltipHas("Level 19 - Realmy"), "a redraw under the mouse: the row's tooltip stays open, with its new lines")
+		and tooltipHas("Level 19") and not tooltipHas("Realmy"), "a redraw under the mouse: the row's tooltip stays open, with its new lines")
 	row._mouse = false
 	row._scripts.OnLeave(row)
 	draws = 0
 	Advance(6.5)
 	check(draws >= 1 and hidden and not TOOLTIP.shown, "the mouse gone: redrawn as usual, no tooltip")
 	row.Hide, C.Graphs.DrawTables = nil, drawTables
-	book["Carl-Realmy"].level = 18
+	book["Carl-"].level = 18
 	win:Hide()
 	-- The rows moved (fewer areas this time): the area that had the tooltip goes, and the one under
 	-- the mouse now shows its own; nothing under the mouse: the tooltip closes.
@@ -1895,7 +1895,7 @@ do -- (clock-neutral: no Advance) A friend on an older LefthyTools who copied th
 		fromAnna("p", carl .. ";" .. key .. ";" .. u .. ";ROGUE;9;" .. C.DayAgo(back) .. ";" .. profile .. ";;")
 		fromAnna("d", carl .. ";" .. key .. ";" .. (u + 1) .. ";" .. day(back):gsub("-", "") .. ";" .. numbers)
 		fromAnna("n", carl .. ";" .. key .. ";" .. (u + 2) .. ";1;" .. C.DayAgo(back) .. ";level;9;Westfall")
-		return CDB.book[carl].chars[key]
+		return CDB.book[carl].chars[LT.NoRealm(key)]
 	end
 	local function whole(c) return c and c.profile and next(c.days) and c.news[1] and true end
 	local function listed(name)
@@ -1936,7 +1936,7 @@ do -- (clock-neutral: no Advance) A friend on an older LefthyTools who copied th
 
 	LT.world, LT.LAUNCH_DAY = world, launch
 	local chars = CDB.book[carl].chars
-	chars["Carlbeta-Realmy"], chars["Carlbetb-Realmy"], chars["Carlnew-Realmy"] = nil, nil, nil
+	chars["Carlbeta-"], chars["Carlbetb-"], chars["Carlnew-"] = nil, nil, nil
 	annaDays[day(1)] = annaYesterday
 	C.NewsChanged()
 end
@@ -1957,10 +1957,10 @@ do
 	check(p and p.from == 11, "(asked Anna for Carl's journal)")
 	local t = time() - 3600
 	anna("J2;n;" .. carl .. ";Carlq-Realmy;" .. (from + 10) .. ";1;" .. t .. ";boss;Hogger;Westfall")
-	check(not book.chars["Carlq-Realmy"] and C.SyncWaiting and C.SyncWaiting() == 1 and p.at == GetTime(),
+	check(not book.chars["Carlq-"] and C.SyncWaiting and C.SyncWaiting() == 1 and p.at == GetTime(),
 		"a record isn't merged inside the event: it waits for the tick (it counts as progress now)")
 	Advance(1.1)
-	check(book.chars["Carlq-Realmy"] and book.chars["Carlq-Realmy"].news[1] and C.SyncWaiting() == 0, "... and the tick merges it")
+	check(book.chars["Carlq-"] and book.chars["Carlq-"].news[1] and C.SyncWaiting() == 0, "... and the tick merges it")
 	-- A big batch: 200 a tick at most.
 	for _ = 1, 450 do
 		toMe(11, "s", zed .. ",5000")
@@ -1978,9 +1978,9 @@ do
 	toMe(11, "c", carl .. ";2")
 	toMe(11, "e", carl .. ";" .. (from + 1000))
 	Advance(1.55) -- (whole seconds in all: the later files tick as before)
-	check(C.SyncWaiting() == 0 and not C.SyncPending()[carl] and book.u == from and not book.chars["Carlq-Realmy"].news[2],
+	check(C.SyncWaiting() == 0 and not C.SyncPending()[carl] and book.u == from and not book.chars["Carlq-"].news[2],
 		"its end: not complete (the record that didn't fit is asked for again)")
-	book.chars["Carlq-Realmy"] = nil
+	book.chars["Carlq-"] = nil
 	C.NewsChanged()
 end
 
@@ -2028,7 +2028,7 @@ do
 		for n = 1, 150 do
 			c.news[n] = { u = 5000 + math.floor(((j - 1) * 150 + n - 1) / 3), t = t0 + n, k = "zone", a = "Zone " .. n, b = "", g = time() }
 		end
-		book.chars["Eve" .. j .. "-Realmy"] = c
+		book.chars["Eve" .. j .. "-"] = c
 	end
 	CDB.book[eve] = book
 	local queued, perTick, queueLow = {}, {}, B.QueueLow
@@ -2099,7 +2099,7 @@ do
 	for i, acct in ipairs(accts) do
 		CDB.book[acct] = CDB.book[acct] or { u = 0, chars = {} }
 		for j = 1, 20 do
-			CDB.book[acct].chars["Stale" .. i .. "x" .. j .. "-Realmy"] = { name = "Stale" .. i .. "x" .. j, realm = "Realmy", days = {},
+			CDB.book[acct].chars["Stale" .. i .. "x" .. j .. "-"] = { name = "Stale" .. i .. "x" .. j, realm = "Realmy", days = {},
 				news = {}, last = time() - 90 * 86400 }
 		end
 	end
@@ -2161,22 +2161,22 @@ do
 	anna("J2;c;" .. carl .. ";1")
 	anna("J2;e;" .. carl .. ";" .. (from + 1000))
 	talk(180)
-	check(not book.chars["Carlf-Realmy"] and C.SyncWaiting() == 3 and C.SyncPending()[carl],
+	check(not book.chars["Carlf-"] and C.SyncWaiting() == 3 and C.SyncPending()[carl],
 		"in a fight what friends send waits for its end (and my request to Anna doesn't time out meanwhile)")
 	check(count("J2;") == 0 and count("D2;") == 0, "... nothing is answered, offered or sent the old way")
 	LeaveCombat()
 	Advance(3)
-	check(book.chars["Carlf-Realmy"] and book.u == from + 1000 and not C.SyncPending()[carl], "after it: merged, Carl's journal complete")
+	check(book.chars["Carlf-"] and book.u == from + 1000 and not C.SyncPending()[carl], "after it: merged, Carl's journal complete")
 	Advance(8)
 	check(count("J2;e;" .. mine) == 1 and count("D2;") >= 1, "... Anna's request answered, my days sent")
 	-- 15 minutes unbroken: the game's combat flag can stick; then the work goes on as out of combat.
 	EnterCombat()
 	anna("J2;n;" .. carl .. ";Carlf-Realmy;" .. (from + 1010) .. ";2;" .. t .. ";boss;Ragnaros;Molten Core")
 	talk(930, 0.5)
-	check(book.chars["Carlf-Realmy"].news[2], "a combat flag stuck for 15 minutes: merged as out of combat")
+	check(book.chars["Carlf-"].news[2], "a combat flag stuck for 15 minutes: merged as out of combat")
 	LeaveCombat()
 	B.QueueLow, peer.version = queueLow, versionWas
-	book.chars["Carlf-Realmy"] = nil
+	book.chars["Carlf-"] = nil
 	C.NewsChanged()
 	Advance(0.7) -- (whole seconds in all: the later files tick as before)
 end
@@ -2262,9 +2262,169 @@ do
 	Advance(5)
 	check(button.New:IsShown() and merges == 1 and same(), "only a death (it may be a repeat): the feed is counted")
 	C.FriendNews = friendNews
-	local news = CDB.book[carl].chars["Carl-Realmy"].news
+	local news = CDB.book[carl].chars["Carl-"].news
 	news[77], news[78] = nil, nil
 	C.NewsChanged()
 	C.MarkFeedSeen()
 	Advance(4) -- (whole seconds in all: the later files tick as before)
+end
+
+section("Chronicle: no realm in a key (the game names none since 2026-11-20)")
+do
+	local C = ns.Chronicle
+	local mine, carl = C.Hash("Me#1111"), C.Hash("Carl#3456")
+	local function bob(text) Fire("BN_CHAT_MSG_ADDON", "LTBeacon", text, "WHISPER", 12) end
+	local function day(back) return date("%Y-%m-%d", C.DayAgo(back)) end
+	local launch = LT.LAUNCH_DAY
+	LT.LAUNCH_DAY = nil
+	anna("H2")
+	bob("H2")
+	Advance(2)
+	local me = CDB.chars["Lefthy-"]
+	local savedU = {}
+	for acct, a in pairs(CDB.book) do savedU[acct] = { a.u, a.recipeU } end
+	-- My character's record from before (its realm in the key), the record since (realm-less, the same
+	-- GUID), an alt not played since, and one of two characters with one first name.
+	me.daily[day(2)] = { played = 100, xp = 10, quests = 1, kills = 0, deaths = 0, levels = 0, afk = 0 }
+	me.daily[day(3)] = { played = 20, xp = 1, quests = 0, kills = 0, deaths = 0, levels = 0, afk = 0 }
+	local t0 = time() - 5 * 86400
+	CDB.chars["Lefthy-Old Realm"] = { name = "Lefthy", full = "Lefthy Mirewood", guid = "Player-1-0", realm = "Old Realm",
+		classFile = "ROGUE", race = "Human", level = 5, first = t0 - 86400,
+		stats = { played = 1000, quests = 5, kills = 7, maxMoney = 1, longestSession = 999999 },
+		zoneTime = { Duskwood = 300 }, killers = { ["Stitches"] = 2 }, seen = { zones = { Duskwood = true }, dungeons = {}, bosses = {}, rares = {} },
+		levelTimes = { [3] = 120 }, fastestLevel = 120, professions = { Herbalism = 75 },
+		days = { [day(4)] = true }, daily = { [day(2)] = { played = 50 }, [day(3)] = { played = 500 }, [day(4)] = { played = 400 } },
+		events = { { t = t0, k = "level", level = 4, zone = "Elwynn Forest", n = 1, u = 100 }, { t = t0 + 60, k = "boss", name = "Hogger", n = 2, u = 101 } },
+		sync = { seq = 2 } }
+	CDB.chars["Alty2-Old Realm"] = { name = "Alty2", realm = "Old Realm", guid = "Player-1-501", classFile = "MAGE", level = 7, events = {}, daily = {} }
+	CDB.chars["Cara-"] = { name = "Cara", full = "Cara Brook", guid = "Player-1-601", classFile = "PRIEST", level = 3, events = {}, daily = {} }
+	CDB.chars["Cara-Old Realm"] = { name = "Cara", full = "Cara Moss", guid = "Player-1-602", realm = "Old Realm", classFile = "MAGE", level = 9,
+		events = {}, daily = {}, stats = { played = 50 } }
+	-- A friend's character twice in my book, and two of another account's that only share a first name.
+	local book = CDB.book[carl].chars
+	book["Carlmerge-Old Realm"] = { name = "Carlmerge", realm = "Old Realm", classFile = "ROGUE", level = 9, u = 100, last = time() - 86400,
+		guid = "Player-1-700", profile = { played = 600, quests = 3 },
+		days = { [day(3)] = { u = 101, played = 600 }, [day(4)] = { u = 102, played = 60 } },
+		news = { [1] = { u = 103, t = time() - 2 * 86400, k = "level", a = "9", b = "Westfall" } } }
+	book["Carlmerge-"] = { name = "Carlmerge", realm = "", classFile = "ROGUE", level = 10, u = 200, last = time() - 3600,
+		profile = { played = 60, quests = 1 },
+		days = { [day(3)] = { u = 201, played = 100 }, [day(2)] = { u = 202, played = 30 } },
+		news = { [1000001] = { u = 203, t = time() - 3600, k = "level", a = "10", b = "Westfall" } } }
+	book["Carlother-Old Realm"] = { name = "Carlother", guid = "Player-1-701", days = { [day(2)] = { u = 104, played = 60 } }, news = {} }
+	book["Carlother-"] = { name = "Carlother", guid = "Player-1-702", days = { [day(2)] = { u = 204, played = 60 } }, news = {} }
+
+	while #me.events > 990 do table.remove(me.events, 1) end -- (room for the old record's: the newest 1000 stay)
+	local before = { played = me.stats.played, quests = me.stats.quests, kills = me.stats.kills, maxMoney = me.stats.maxMoney,
+		events = #me.events, levelStart = me.levelStart, session = C.Session(me), myU = CDB.myU }
+	local myNumbers = {}
+	for _, e in ipairs(me.events) do if e.n then myNumbers[e] = e.n end end
+	CDB.realmless = nil -- (as when this build starts for the first time)
+	lefthy("disable chronicle")
+	lefthy("enable chronicle")
+	me = CDB.chars["Lefthy-"]
+	check(not CDB.chars["Lefthy-Old Realm"] and C.Char() == me and C.CurrentKey() == "Lefthy-" and me.oldRealm == "Old Realm"
+		and CDB.realmless == 1, "my record from before is merged into the realm-less key (its realm kept for older builds only)")
+	check(math.abs(me.stats.played - before.played - 1000) < 2 and me.stats.quests == before.quests + 5 and me.stats.kills == before.kills + 7
+		and me.stats.maxMoney == before.maxMoney and me.stats.longestSession == 999999,
+		"its counters added up, records the best of them")
+	check(me.daily[day(2)].played == 100 and me.daily[day(3)].played == 500 and me.daily[day(4)].played == 400 and me.days[day(4)],
+		"a day both have: the more complete one, never both added up")
+	check(me.zoneTime.Duskwood >= 300 and me.killers.Stitches >= 2 and me.seen.zones.Duskwood and me.levelTimes[3] == 120
+		and me.fastestLevel <= 120 and me.professions.Herbalism == 75 and me.first <= t0 - 86400,
+		"zones, foes, levels and professions joined")
+	local session = C.Session(me)
+	check((not (before.levelStart and me.levelStart) or me.levelStart == before.levelStart + 1000) and session and session.quests == before.session.quests
+		and math.abs(session.played - before.session.played) < 2, "this level's start and the session count on from the merged counters")
+	local oldOnes, moved, sorted = 0, true, true
+	for i, e in ipairs(me.events) do
+		if e.t == t0 or e.t == t0 + 60 then
+			oldOnes = oldOnes + 1
+			moved = moved and e.n == (e.t == t0 and 1 or 2)
+		elseif myNumbers[e] then
+			moved = moved and e.n == myNumbers[e] + C.NUMBERS_APART
+		end
+		sorted = sorted and (i == 1 or (me.events[i - 1].t or 0) <= (e.t or 0))
+	end
+	check(oldOnes == 2 and moved and sorted and #me.events == math.min(1000, before.events + 2) and me.sync.seq > C.NUMBERS_APART,
+		"the timelines in one, oldest first; the old record's numbers as friends know them, the realm-less one's moved apart")
+	local alty = CDB.chars["Alty2-"]
+	check(alty and not CDB.chars["Alty2-Old Realm"] and alty.name == "Alty2" and alty.realm == "" and alty.oldRealm == "Old Realm",
+		"an alt not played since: just its key without the realm")
+	local moss = CDB.chars["Cara Moss-"]
+	check(moss and moss.guid == "Player-1-602" and moss.name == "Cara Moss" and CDB.chars["Cara-"].guid == "Player-1-601"
+		and not CDB.chars["Cara-Old Realm"], "another character has the first name's key (another GUID): the full name's")
+	local merged = book["Carlmerge-"]
+	check(not book["Carlmerge-Old Realm"] and merged.days[day(3)].played == 600 and merged.days[day(2)] and merged.days[day(4)]
+		and merged.news[1] and merged.news[1000001] and merged.profile.played == 60 and merged.guid == "Player-1-700"
+		and merged.oldRealm == "Old Realm" and merged.name == "Carlmerge" and merged.realm == "",
+		"a friend's character in my book: merged the same way (days, highlights, the newer profile)")
+	check(book["Carlother-Old Realm"] and book["Carlother-"], "two of a friend's characters with one first name (two GUIDs): not taken for one")
+	check(CDB.book[carl].u == 0 and (CDB.myU or 0) > (before.myU or 0) and me.sync.profileU and me.sync.profileU > (before.myU or 0),
+		"friends' journals asked for again, mine stamped anew (older builds dropped the realm-less records they were sent)")
+
+	-- On the way out: with the realm older builds know it by (theirs need one); in: without it.
+	check(C.CharKey(me) == "Lefthy-Old Realm" and C.CharKey(alty) == "Alty2-Old Realm" and C.WireKey("Neo-", {}) == "Neo-Realmy",
+		"keys go out with the realm older builds know (the old one, else the game's)")
+	local realmName = GetRealmName
+	GetRealmName = function() return "" end
+	check(C.WireKey("Neo-", {}) == "Neo-Forever" and C.ValidKey("Neo-") and C.ValidKey("Neo-Forever") and not C.ValidKey("Neo")
+		and not C.ValidKey("-Realm"), "the game names none: a stand-in older builds take; both shapes are taken in")
+	GetRealmName = realmName
+	for acct, s in pairs(savedU) do if CDB.book[acct] then CDB.book[acct].u, CDB.book[acct].recipeU = s[1], s[2] end end
+	local mark = #GAMEDATA + 1
+	anna("J2;h;" .. C.Hash("Annie#1234"))
+	anna("J2;q;" .. mine .. ";0")
+	bob("J2;q;" .. carl .. ";0")
+	Advance(5)
+	local oldShape, bare = false, false
+	for _, id in ipairs({ 11, 12 }) do
+		for _, m in ipairs(sentTo(id, mark, "J2;")) do
+			oldShape = oldShape or m:find(";Lefthy%-Old Realm;") ~= nil or m:find(";Carlmerge%-Old Realm;") ~= nil
+			bare = bare or m:find(";[^;]+%-;") ~= nil
+		end
+	end
+	check(oldShape and not bare, "my journal and a friend's passed on: every key with a realm older builds take, none without")
+
+	-- Older builds send keys with their realm, and "Anna-" for a character played since the game named
+	-- none (numbering its highlights from 1 again).
+	local t = time() - 600
+	anna("J2;d;" .. carl .. ";Carlmerge-Other Realm;" .. (time() - 50) .. ";" .. day(2):gsub("-", "") .. ";40,1,1,1,0,0,0,10,5,100,0,0,0,1")
+	anna("J2;n;" .. carl .. ";Carlmerge-Old Realm;" .. (time() - 40) .. ";2;" .. t .. ";boss;Murloc King;Westfall")
+	anna("J2;n;" .. carl .. ";Carlmerge-;" .. (time() - 30) .. ";2;" .. t .. ";boss;Hogger;Elwynn Forest")
+	anna("J2;p;" .. carl .. ";Carlnew-;" .. (time() - 20) .. ";ROGUE;9;" .. time() .. ";600,1,5,20,1,2,0,0,0,0,1000,10,0,0,1,600,600,0,0,8,3000;;")
+	Advance(2)
+	merged = book["Carlmerge-"]
+	check(merged.days[day(2)].played == 2400 and merged.news[2] and merged.news[2].a == "Murloc King"
+		and merged.news[2 + C.NUMBERS_APART] and merged.news[2 + C.NUMBERS_APART].a == "Hogger"
+		and not book["Carlmerge-Other Realm"] and book["Carlnew-"] and book["Carlnew-"].name == "Carlnew" and not book["Carlnew-Forever"],
+		"older builds' keys taken without the realm; their realm-less highlights kept apart from the realm record's")
+	local listed = false
+	for _, c in ipairs(C.Characters()) do listed = listed or c.key == "book:" .. carl .. ":Carlnew-" end
+	check(listed, "a character only known by its realm-less key is shown")
+
+	-- A second start: nothing left to merge, nothing counted twice.
+	local again = { played = me.stats.played, quests = me.stats.quests, events = #me.events, n = me.events[1] and me.events[1].n,
+		days = C.Count(me.daily), u = CDB.book[carl].u, seq = me.sync.seq }
+	lefthy("disable chronicle")
+	lefthy("enable chronicle")
+	check(C.Char() == me and math.abs(me.stats.played - again.played) < 2 and me.stats.quests == again.quests and #me.events == again.events
+		and (me.events[1] and me.events[1].n) == again.n and C.Count(me.daily) == again.days and CDB.book[carl].u == again.u
+		and me.sync.seq == again.seq and not C.realmFix, "a second start: nothing merged again, numbers as they were, friends not asked again")
+
+	-- The game names a realm again: the key stays realm-less.
+	lefthy("disable chronicle")
+	GetRealmName = function() return "Some Realm" end
+	lefthy("enable chronicle")
+	check(C.CurrentKey() == "Lefthy-" and C.Char() == me and not CDB.chars["Lefthy-Some Realm"],
+		"GetRealmName says a realm: my key is still the realm-less one")
+	lefthy("disable chronicle")
+	GetRealmName = realmName
+	lefthy("enable chronicle")
+
+	CDB.chars["Alty2-"], CDB.chars["Cara-"], CDB.chars["Cara Moss-"] = nil, nil, nil
+	book["Carlmerge-"], book["Carlother-Old Realm"], book["Carlother-"], book["Carlnew-"] = nil, nil, nil, nil
+	for acct, s in pairs(savedU) do if CDB.book[acct] then CDB.book[acct].u, CDB.book[acct].recipeU = s[1], s[2] end end
+	LT.LAUNCH_DAY = launch
+	C.NewsChanged()
+	Advance(1) -- (whole seconds in all: the later files tick as before)
 end

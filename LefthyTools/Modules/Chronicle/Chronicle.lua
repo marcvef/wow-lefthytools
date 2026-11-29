@@ -11,8 +11,10 @@ local L = ns.L
 -- and the synced journals: Sync.lua).
 --
 -- Data: LefthyToolsChronicleDB (account-wide, so every character's chronicle can be browsed)
---   chars[<first name-realm>] (or the full name's, see OnEnable) = { name (the key's), full (the name the game shows: with the surname),
---     guid, realm, classFile, race, level, first, events, stats, zoneTime, killers, levelTimes,
+--   chars["<first name>-"] (or the full name's, see OnEnable; no realm: Realms below) = { name (the key's), full (the name
+--     the game shows: with the surname), guid, realm (GetRealmName's when last played, "" since the game names none;
+--     nothing reads it), oldRealm (the realm its key had before: only for older builds' keys, Sync.lua's WireKey),
+--     classFile, race, level, first, events, stats, zoneTime, killers, levelTimes,
 --     seen = { zones, dungeons, bosses, rares }, professions, session, ... }
 --   friends = { { t, name, classFile, acct, k, ... }, ... } the friends' feed, newest last
 --
@@ -41,6 +43,9 @@ local STAT_KEYS = {
 	"walked", "ridden", "swum", "flown", "flights", "mounts", "pets", "toys", "achievements", "longestSession",
 	"afk", "afkTimes", "longestAfk", -- the Martin tracker
 }
+-- Counters that are a record, not a count: two characters (C.Totals) or two records of one (MergeChar)
+-- give the best of them, not the sum.
+local BEST = { maxMoney = true, longestSession = true, longestAfk = true }
 
 local M = LT:NewModule("chronicle", {
 	title = "Chronicle",
@@ -701,6 +706,225 @@ events:SetScript("OnEvent", function(_, event, ...)
 end)
 
 ---------------------------------------------------------------------------
+-- Realms: none in a key (Core's LT.REALM, LT.NoRealm)
+---------------------------------------------------------------------------
+
+-- In WoW: Forever the realm doesn't matter, and since about 2026-11-20 the game names none
+-- (GetRealmName() is ""). So a character played since then got a second record: "Anna-" beside
+-- "Anna-CAMWOW EU1 Realm 2 PvE", the same GUID, its days and highlights split between them. No key
+-- holds a realm now: a record saved under one is merged into the realm-less key (MergeRealms, when
+-- Chronicle starts; a second start finds nothing to merge). Friends' journals: Sync.lua's MergeBook.
+--
+-- Builds before this one numbered the highlights of such a realm-less record from 1 again (a new
+-- record), while friends knew its realm record's numbers (Sync.lua: a friend keeps highlights by
+-- number). Those go on as they were; the realm-less record's are kept NUMBERS_APART higher, here and
+-- in friends' books, so the two never take each other's place.
+local NUMBERS_APART = 1000000
+C.NUMBERS_APART = NUMBERS_APART
+
+-- Two records of one character? The same GUID (both known), else the same full name (both with a
+-- surname); nothing saying otherwise: the same (their keys' names are).
+local function SameChar(a, b)
+	if a.guid and b.guid then
+		return a.guid == b.guid
+	end
+	local HasSurname = LT.Names.HasSurname
+	if HasSurname(a.full) and HasSurname(b.full) then
+		return a.full == b.full
+	end
+	return true
+end
+C.SameChar = SameChar
+
+-- The first time this build starts: the highlights of a realm-less record (an older build's, since
+-- the game stopped naming the realm) move NUMBERS_APART up, and so does its count.
+local function MoveNumbersApart(c)
+	for _, e in ipairs(type(c.events) == "table" and c.events or {}) do
+		if type(e) == "table" and type(e.n) == "number" and e.n < NUMBERS_APART then
+			e.n = e.n + NUMBERS_APART
+		end
+	end
+	c.sync = type(c.sync) == "table" and c.sync or {}
+	local seq = tonumber(c.sync.seq) or 0
+	c.sync.seq = seq < NUMBERS_APART and seq + NUMBERS_APART or seq
+end
+
+-- Fields MergeChar sets itself (everything else into doesn't have comes from from).
+local MERGED = { stats = true, zoneTime = true, killers = true, seen = true, professions = true, days = true, daily = true,
+	levelTimes = true, levelCounts = true, levelStart = true, levelFrom = true, session = true, events = true, sync = true,
+	trade = true, tradeU = true, recipes = true, tradeScan = true, tradeDirty = true }
+
+-- One character's two records in one: from (saved under its realm: the older) into into (the
+-- realm-less key's), the way C.Totals adds up characters. Counters added up (records the best of
+-- them), time per zone and deadly foes added up, zones, dungeons, bosses, rares and days played
+-- joined; a day both have: the more complete one (more time played), never both added up. Time per
+-- level and the fastest level joined; into's level start and session counters move up by from's
+-- (they counted from into's 0). The timelines in one, oldest first, the newest EVENTS_MAX; their
+-- numbers as they were (MoveNumbersApart kept them apart). Professions and recipes: the record scanned last.
+local function MergeChar(into, from)
+	Fill(into)
+	Fill(from)
+	local before = {}
+	for _, key in ipairs(STAT_KEYS) do
+		local a, b = into.stats[key], from.stats[key]
+		before[key] = b
+		into.stats[key] = BEST[key] and math.max(a, b) or a + b
+	end
+	for _, field in ipairs({ "zoneTime", "killers" }) do
+		for name, n in pairs(from[field]) do
+			if type(n) == "number" then
+				into[field][name] = (tonumber(into[field][name]) or 0) + n
+			end
+		end
+	end
+	for kind, list in pairs(from.seen) do
+		into.seen[kind] = type(into.seen[kind]) == "table" and into.seen[kind] or {}
+		for name in pairs(type(list) == "table" and list or {}) do
+			into.seen[kind][name] = true
+		end
+	end
+	for name, level in pairs(from.professions) do
+		if type(level) == "number" and level > (tonumber(into.professions[name]) or 0) then
+			into.professions[name] = level
+		end
+	end
+	for day in pairs(from.days) do
+		into.days[day] = true
+	end
+	for day, b in pairs(from.daily) do
+		local had = into.daily[day]
+		if type(b) == "table" and (type(had) ~= "table" or (tonumber(b.played) or 0) > (tonumber(had.played) or 0)) then
+			into.daily[day] = b
+		end
+	end
+	for _, field in ipairs({ "levelTimes", "levelCounts" }) do
+		for level, v in pairs(from[field]) do
+			if into[field][level] == nil then
+				into[field][level] = v
+			end
+		end
+	end
+	if from.fastestLevel and from.fastestLevel < (into.fastestLevel or math.huge) then
+		into.fastestLevel = from.fastestLevel
+	end
+	if type(into.levelStart) == "number" then
+		into.levelStart = into.levelStart + before.played
+	end
+	if type(into.levelFrom) == "table" then
+		into.levelFrom = { kills = (tonumber(into.levelFrom.kills) or 0) + before.kills,
+			quests = (tonumber(into.levelFrom.quests) or 0) + before.quests }
+	end
+	local s = into.session
+	if type(s) == "table" and type(s.stats) == "table" then
+		for _, key in ipairs(STAT_KEYS) do
+			if not BEST[key] and type(s.stats[key]) == "number" then
+				s.stats[key] = s.stats[key] + before[key]
+			end
+		end
+	elseif type(from.session) == "table" then
+		into.session = from.session
+	end
+	if (tonumber(from.playedTotalAt) or 0) > (tonumber(into.playedTotalAt) or 0) then
+		into.playedTotal, into.playedTotalAt = from.playedTotal, from.playedTotalAt
+	end
+	into.first = math.min(into.first, from.first)
+	if type(from.level) == "number" and from.level > (tonumber(into.level) or 0) then
+		into.level = from.level
+	end
+	if not LT.Names.HasSurname(into.full) and from.full then
+		into.full = from.full
+	end
+	-- (the newest EVENTS_MAX, oldest first; the same second: from's first)
+	local list = {}
+	for i, e in ipairs(from.events) do
+		list[#list + 1] = { e, i }
+	end
+	for i, e in ipairs(into.events) do
+		list[#list + 1] = { e, #from.events + i }
+	end
+	table.sort(list, function(x, y)
+		local tx, ty = tonumber(x[1].t) or 0, tonumber(y[1].t) or 0
+		return tx < ty or (tx == ty and x[2] < y[2])
+	end)
+	local events = {}
+	for i = math.max(1, #list - EVENTS_MAX + 1), #list do
+		events[#events + 1] = list[i][1]
+	end
+	into.events = events
+	local function Seq(c) return type(c.sync) == "table" and tonumber(c.sync.seq) or 0 end
+	into.sync = { seq = math.max(Seq(into), Seq(from)) } -- (stamped anew: Sync.lua, C.realmFix)
+	if from.trade and (not into.trade or (tonumber(from.tradeScan) or 0) > (tonumber(into.tradeScan) or 0)) then
+		into.trade, into.tradeU, into.recipes, into.tradeScan, into.tradeDirty = from.trade, from.tradeU, from.recipes, from.tradeScan,
+			from.tradeDirty
+	end
+	for field, v in pairs(from) do
+		if into[field] == nil and not MERGED[field] then
+			into[field] = v -- (guid, classFile, race, oldRealm, ...)
+		end
+	end
+end
+
+-- Where a record saved under a realm goes: the realm-less record with its GUID; else its realm-less
+-- key, unless another character has it (then the full name's, the way OnEnable keys two characters
+-- with one first name); nil: nothing tells it apart, it stays.
+local function Target(chars, bare, from)
+	local here = chars[bare]
+	if from.guid then
+		if type(here) == "table" and here.guid == from.guid then
+			return bare
+		end
+		local found
+		for key, c in pairs(chars) do
+			if type(c) == "table" and c.guid == from.guid and LT.NoRealm(key) == key and (not found or key < found) then
+				found = key
+			end
+		end
+		if found then
+			return found
+		end
+	end
+	if type(here) ~= "table" or SameChar(here, from) then
+		return bare
+	end
+	local full = LT.Names.HasSurname(from.full) and (from.full .. "-")
+	local there = full and full ~= bare and chars[full]
+	if full and full ~= bare and (type(there) ~= "table" or SameChar(there, from)) then
+		return full
+	end
+end
+
+-- Every record of mine saved under a realm, merged into its realm-less key. Returns whether one was.
+local function MergeRealms(chars)
+	local keys = {}
+	for key, c in pairs(chars) do
+		local bare = type(key) == "string" and LT.NoRealm(key)
+		if bare and bare ~= key and bare ~= "-" and type(c) == "table" then
+			keys[#keys + 1] = key
+		end
+	end
+	table.sort(keys) -- (the same result whatever order pairs gives)
+	local merged = false
+	for _, key in ipairs(keys) do
+		local from, bare = chars[key], LT.NoRealm(key)
+		local target = Target(chars, bare, from)
+		if target then
+			merged = true
+			from.oldRealm = from.oldRealm or key:sub(#bare + 1)
+			local into = chars[target]
+			if type(into) == "table" then
+				MergeChar(into, from)
+			else
+				into = from
+			end
+			into.name, into.realm = target:sub(1, -2), LT.REALM
+			chars[target], chars[key] = into, nil
+		end
+	end
+	return merged
+end
+C.MergeRealms = MergeRealms
+
+---------------------------------------------------------------------------
 -- Lifecycle
 ---------------------------------------------------------------------------
 
@@ -725,15 +949,29 @@ function M:OnEnable()
 	store.friends = type(store.friends) == "table" and store.friends or {}
 	store.friendStats = type(store.friendStats) == "table" and store.friendStats or {}
 	C.LiveEnable() -- Live.lua: friends' days kept, Beacon's news listened to
+	-- No realm in a key (Realms, above): the first time this build starts, realm-less records' highlights
+	-- move apart; then records saved under a realm are merged into the realm-less keys. When either
+	-- happened, Sync.lua and Recipes.lua stamp all of mine anew and ask friends for everything again
+	-- (C.realmFix: builds before this one dropped every realm-less record they were sent).
+	local firstRealmless = (tonumber(store.realmless) or 0) < 1
+	if firstRealmless then
+		for key, c in pairs(store.chars) do
+			if type(key) == "string" and type(c) == "table" and LT.NoRealm(key) == key then
+				MoveNumbersApart(c)
+			end
+		end
+	end
+	C.realmFix = MergeRealms(store.chars) or firstRealmless
+	store.realmless = 1
 	-- The character's names: UnitName gives the first name and, in WoW: Forever, the surname as its
 	-- second return; the game (and Battle.net) shows them together. Its record keeps the first name's
 	-- key, the one friends' builds know it by, unless that's another character of mine with the same
-	-- first name (its GUID or full name says so): then this one goes by its full name.
+	-- first name (its GUID or full name says so): then this one goes by its full name. Never a realm,
+	-- whatever GetRealmName says (LT.REALM).
 	local full, name, surname = LT.Names.Mine() -- (surname nil: none, or the game keeps it secret)
-	local realm = GetRealmName()
 	local guid = UnitGUID("player")
 	guid = type(guid) == "string" and not issecret(guid) and guid or nil
-	local key, fullKey = name .. "-" .. (realm or ""), full .. "-" .. (realm or "")
+	local key, fullKey = name .. "-" .. LT.REALM, full .. "-" .. LT.REALM
 	local other = store.chars[key]
 	if store.chars[fullKey] or (other and ((guid and other.guid and other.guid ~= guid)
 		or (surname and other.full and other.full ~= other.name and other.full ~= full))) then
@@ -748,7 +986,10 @@ function M:OnEnable()
 	-- WoW: Forever has one; this record's is how friends learn it)
 	char.name, char.guid = name, guid or char.guid
 	char.full = (surname or not (C.HasSurname and C.HasSurname(char.full))) and full or char.full
-	char.realm, char.classFile, char.race = realm, classFile, UnitRace("player")
+	-- (realm: what the game says, "" since it names none; nothing here reads it, no key holds it. WhyPoor's
+	-- crafting margins compared it with GetRealmName.)
+	local realm = LT.Value(GetRealmName)
+	char.realm, char.classFile, char.race = type(realm) == "string" and realm or LT.REALM, classFile, UnitRace("player")
 	local level = UnitLevel("player")
 	if char.level and char.level ~= level then
 		-- Levelled where Chronicle didn't see it (off, another PC): this level's start is unknown.
@@ -790,6 +1031,7 @@ function M:OnEnable()
 	if C.RecipesEnable then
 		C.RecipesEnable() -- Recipes.lua
 	end
+	C.realmFix = nil
 end
 
 function M:OnDisable()
@@ -841,9 +1083,7 @@ end
 -- Graphs). Counters added up (records like the longest session: the best of them), time per zone
 -- and deadly foes added up, zones, dungeons and days played joined, each day's counters added up.
 -- What only makes sense per character stays with them: current is the one I play (its session and
--- time per level), chars every character (the one I play first, then by time played).
-local BEST = { maxMoney = true, longestSession = true, longestAfk = true }
-
+-- time per level), chars every character (the one I play first, then by time played). (BEST: above.)
 function C.Totals()
 	local t = { me = true, current = char, chars = {}, stats = {}, zoneTime = {}, killers = {},
 		seen = { zones = {}, dungeons = {} }, days = {}, daily = {}, first = char.first }
