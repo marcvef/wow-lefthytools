@@ -69,7 +69,7 @@ check(db.modules.mirage == false and db.modules.beacon == true and db.modules.ch
 check(db.settings.mirage.delay == LT:GetModule("mirage").defaults.delay and db.settings.tweaks.movableBags == true,
 	"every setting is its default again")
 check(#db.errors == 0 and next(db.flightTimes) == nil, "no errors from the beta, no flight times")
-local me = LefthyToolsChronicleDB.chars["Lefthy-Realmy"]
+local me = LefthyToolsChronicleDB.chars["Lefthy-"]
 check(me and me ~= betaChronicle.chars["Lefthy-Realmy"] and me.stats.kills == 0 and next(LefthyToolsBestiaryDB.mobs) == nil,
 	"a new journal, an empty Bestiary")
 check(LT.freshInstall and db.changelogSeen == LT.WhatsNew.LatestID(), "what's new: as on a first install, everything counts as seen")
@@ -84,7 +84,7 @@ mark = #PRINTED + 1
 Restart()
 check(not LT.betaForgotten and LefthyToolsDB == db and LefthyToolsChronicleDB == chronicle and LefthyToolsBestiaryDB == bestiary
 	and LefthyToolsEchoesDB == echoes and stamped("release") and notices(mark) == 0, "a /reload on the release: nothing goes, no chat line")
-check(db.settings.tweaks.movableBags == false and LefthyToolsChronicleDB.chars["Lefthy-Realmy"] == me and not LT.freshInstall,
+check(db.settings.tweaks.movableBags == false and LefthyToolsChronicleDB.chars["Lefthy-"] == me and not LT.freshInstall,
 	"what was set and recorded on the release stays")
 check(LefthyToolsEchoesDB.session == 2 and LefthyToolsEchoesDB.store == echoesStore, "Echoes: every load a new session, the same store")
 Restart()

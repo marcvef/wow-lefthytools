@@ -433,7 +433,7 @@ local function FriendTables(open)
 			tip[#tip + 1] = C.PartialHint(false, c.account)
 		end
 		if c.level then
-			tip[#tip + 1] = L["Level %d"]:format(c.level) .. (c.realm and (" - " .. c.realm) or "")
+			tip[#tip + 1] = L["Level %d"]:format(c.level) -- (no realm: Forever's doesn't matter, Chronicle.lua's Realms)
 		end
 		tip[#tip + 1] = Tag(c.acct)
 		local account = c.acct and accounts["acct:" .. c.acct]
@@ -550,8 +550,7 @@ local function Statistics(t)
 	Section(L["Characters"])
 	local played, levelTotal, levels, gold, partial = 0, 0, 0, 0, false
 	for _, c in ipairs(t.chars) do
-		local realm = (c.realm and c.realm ~= GetRealmName()) and (" |cff999999- " .. c.realm .. "|r") or ""
-		Row(Named(C.NameOf(c), c.classFile, C.Partial(c)) .. realm, L["Level %d"]:format(c.level or 0))
+		Row(Named(C.NameOf(c), c.classFile, C.Partial(c)), L["Level %d"]:format(c.level or 0))
 		partial = partial or C.Partial(c)
 		played = played and c.playedTotal and played + c.playedTotal or nil -- (only if every one has said)
 		for _, seconds in pairs(c.levelTimes) do

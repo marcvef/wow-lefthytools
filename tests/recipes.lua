@@ -610,7 +610,7 @@ do
 	local alt = { name = "Zed", realm = "Realmy", classFile = "MAGE", level = 12, tradeU = db.recipeU + 1,
 		trade = { [185] = { skill = 5, max = 75 } } }
 	db.recipeU = db.recipeU + 1
-	db.chars["Zed-Realmy"] = alt
+	db.chars["Zed-"] = alt
 	me.C.Fill(alt)
 	mark = Mark(me)
 	Say(me, BOB, "B2;cq;" .. ANNA.acct .. ";0")
@@ -632,7 +632,7 @@ do
 	end
 	check(not forAlt and #Sent(me, BOB, mark, "B2;ct;") == 1, "only the one I play with it off")
 	Set(me, "shareAlts", true)
-	db.chars["Zed-Realmy"] = nil
+	db.chars["Zed-"] = nil
 	Pass(me, 65)
 
 	-- More than an answer holds: it's cut at SERVE_MAX, nothing lost, and the rest comes on the next round.
@@ -644,7 +644,7 @@ do
 		for k = 1, 10 do
 			parts[k] = "1z"
 		end
-		holder.chars["Many" .. i .. "-Realmy"] = { name = "Many" .. i, realm = "Realmy", days = {}, news = {}, classFile = "MAGE", level = 20,
+		holder.chars["Many" .. i .. "-"] = { name = "Many" .. i, realm = "Realmy", days = {}, news = {}, classFile = "MAGE", level = 20,
 			tradeU = stampAt + (i - 1) * 11, trade = { [185] = { skill = 1, max = 75 } },
 			recipes = { [185] = { v = stampAt + (i - 1) * 11 + 1, u = stampAt + (i - 1) * 11 + 10, of = 10, n = 10, parts = parts } } }
 	end
@@ -725,12 +725,12 @@ do
 	Say(me, CEDRIC, ("B2;ct;%s;Bob-Realmy;%d;WARRIOR;40;165:300:300,185:10:75"):format(bob, t - 100))
 	Say(me, CEDRIC, ("B2;cr;%s;Bob-Realmy;165;%d;1;2;%s"):format(bob, t - 90, text))
 	Pass(me, 2)
-	local c = book[bob] and book[bob].chars["Bob-Realmy"]
+	local c = book[bob] and book[bob].chars["Bob-"]
 	check(c and c.trade[165].skill == 300 and c.trade[185].max == 75 and c.classFile == "WARRIOR" and c.level == 40, "a character's professions are kept")
 	check(c.recipes[165].v == t - 90 and c.recipes[165].u == t - 89 and c.recipes[165].of == 2 and c.recipes[165].parts[1] == text, "a part of a list")
 	check(not book[bob].recipeU, "no end yet: not complete")
 	local rev = R.Revision()
-	local bobPerson = PersonOf(R.People(165), "book:" .. bob .. ":Bob-Realmy")
+	local bobPerson = PersonOf(R.People(165), "book:" .. bob .. ":Bob-")
 	check(bobPerson and bobPerson.skill == 300 and bobPerson.known[LEATHER[2]] and bobPerson.incomplete == true, "the tab has what came, and that some is missing")
 	local again = ("B2;ce;%s;%d;%d"):format(bob, t, 5)
 	Say(me, CEDRIC, again)
@@ -748,9 +748,22 @@ do
 	Say(me, BOB, ("B2;ce;%s;%d;3"):format(bob, t))
 	Pass(me, 2)
 	check(book[bob].recipeU == t, "the end of an answer complete: how far I hold it")
-	bobPerson = PersonOf(R.People(165), "book:" .. bob .. ":Bob-Realmy")
+	bobPerson = PersonOf(R.People(165), "book:" .. bob .. ":Bob-")
 	check(bobPerson.known[LEATHER[4]] and bobPerson.incomplete == false and bobPerson.updated == t - 89, "the whole list, and when it changed")
 	check(R.Revision() > rev, "the revision moved")
+
+	-- Builds before realm-less keys (Chronicle.lua's Realms) name one character "Bobrl-Old Realm" (saved before
+	-- the game stopped naming the realm) and "Bobrl-" (played since): one character here, kept without the realm,
+	-- passed on with the realm they know.
+	Say(me, CEDRIC, ("B2;ct;%s;Bobrl-;%d;WARRIOR;40;165:300:300"):format(bob, t - 80))
+	Say(me, CEDRIC, ("B2;cr;%s;Bobrl-Old Realm;165;%d;1;1;%s"):format(bob, t - 70, R.Encode({ LEATHER[1] })[1]))
+	Pass(me, 2)
+	local rl = book[bob].chars["Bobrl-"]
+	check(rl and rl.trade[165].skill == 300 and rl.recipes[165] and rl.recipes[165].parts[1] and not book[bob].chars["Bobrl-Old Realm"]
+		and rl.oldRealm == "Old Realm" and me.C.WireKey("Bobrl-", rl) == "Bobrl-Old Realm",
+		"an older build's keys, with a realm and without: one character, kept without it")
+	book[bob].chars["Bobrl-"] = nil
+	me.C.RecipesPruned()
 
 	-- An answer cut short (its end says how far): the rest is asked for at once, from there.
 	local fred = Hash32("fred#1111")
@@ -780,7 +793,7 @@ do
 	Say(me, CEDRIC, ("B2;cr;%s;Bob-Realmy;165;%d;1;1;%s"):format(bob, t - 50, R.Encode({ LEATHER[9] })[1]))
 	Pass(me, 2)
 	check(c.recipes[165].v == t - 50 and c.recipes[165].of == 1 and not c.recipes[165].parts[2], "a newer one replaces the list")
-	check(PersonOf(R.People(165), "book:" .. bob .. ":Bob-Realmy").known[LEATHER[1]] == nil, "the old recipes are gone from the tab")
+	check(PersonOf(R.People(165), "book:" .. bob .. ":Bob-").known[LEATHER[1]] == nil, "the old recipes are gone from the tab")
 	-- A profession dropped: a newer record without it.
 	Say(me, CEDRIC, ("B2;ct;%s;Bob-Realmy;%d;WARRIOR;40;185:10:75"):format(bob, t - 40))
 	Pass(me, 2)
@@ -841,12 +854,12 @@ do
 		Say(me, CEDRIC, m)
 	end
 	Pass(me, 3)
-	check(book[bob].chars["Bad-Realmy"] == nil and not book[stranger] and #env.ERRORS == 0, "broken messages: nothing kept, nothing reported")
+	check(book[bob].chars["Bad-"] == nil and not book[stranger] and #env.ERRORS == 0, "broken messages: nothing kept, nothing reported")
 	check(book[ANNA.acct] == nil, "nothing about my own account")
 	check(R.Revision() == before.rev, "and nothing changed")
 	Say(me, CEDRIC, valid)
 	Pass(me, 2)
-	check(book[bob].chars["Bad-Realmy"] and book[bob].chars["Bad-Realmy"].recipes[171], "the same message done right is kept")
+	check(book[bob].chars["Bad-"] and book[bob].chars["Bad-"].recipes[171], "the same message done right is kept")
 
 	-- A request with a stamp no real one has, or that isn't one, is simply not answered.
 	mark = Mark(me)
@@ -869,9 +882,9 @@ do
 		kept = kept + 1
 	end
 	check(kept == 30, "at most 30 characters an account, got " .. kept)
-	check(book[bob].chars["Char40-Realmy"] and not book[bob].chars["Char1-Realmy"], "the latest stay")
+	check(book[bob].chars["Char40-"] and not book[bob].chars["Char1-"], "the latest stay")
 	for key in pairs(book[bob].chars) do
-		if key:find("^Char") or key == "Bad-Realmy" then
+		if key:find("^Char") or key == "Bad-" then
 			book[bob].chars[key] = nil
 		end
 	end
@@ -889,9 +902,9 @@ do
 		end
 	end
 	Pass(me, 2)
-	local huge = book[bob].chars["Huge-Realmy"].recipes[171]
+	local huge = book[bob].chars["Huge-"].recipes[171]
 	check(huge.n == 1500 and huge.parts[15] and not huge.parts[16], "at most 1500 recipes a list, got " .. huge.n)
-	book[bob].chars["Huge-Realmy"] = nil
+	book[bob].chars["Huge-"] = nil
 end
 
 ---------------------------------------------------------------------------
@@ -923,21 +936,21 @@ do
 	for i, person in ipairs(people) do
 		order[i] = person.id:match("([^:]+)$")
 	end
-	check(table.concat(order, " ") == "Bob-Realmy Bobby-Realmy Bo-Realmy Cedric-Realmy Anna-Realmy",
+	check(table.concat(order, " ") == "Bob- Bobby- Bo- Cedric- Anna-",
 		"best skill first, ties by BattleTag, then level, got " .. table.concat(order, " "))
 	local first, last = people[1], people[#people]
-	check(first.id == "book:" .. bob .. ":Bob-Realmy" and first.name == "Bob Stone" and first.classFile == "WARRIOR" and first.level == 40 and first.account == "Bobby"
+	check(first.id == "book:" .. bob .. ":Bob-" and first.name == "Bob Stone" and first.classFile == "WARRIOR" and first.level == 40 and first.account == "Bobby"
 		and first.mine == false and first.skill == 300 and first.max == 300 and first.partial == false and first.known[LEATHER[3]],
 		"a friend's person (Battle.net told his full name)")
-	check(last.id == "me:Anna-Realmy" and last.name == "Anna Brook" and last.mine == true and last.account == "you" and last.skill == 152 and last.max == 225
+	check(last.id == "me:Anna-" and last.name == "Anna Brook" and last.mine == true and last.account == "you" and last.skill == 152 and last.max == 225
 		and last.partial == false and last.known[LEATHER[120]] and last.updated == me.C.Char().tradeScan, "mine")
 	check(R.People(165) == people, "kept until the revision moves")
-	check(#R.People(186) == 2 and next(PersonOf(R.People(186), "book:" .. cedric .. ":Cedric-Realmy").known) == nil, "gathering: who, no recipes")
+	check(#R.People(186) == 2 and next(PersonOf(R.People(186), "book:" .. cedric .. ":Cedric-").known) == nil, "gathering: who, no recipes")
 	check(#R.People(197) == 0, "a profession nobody has: nobody")
 
 	local bobby = R.People(165)[2]
 	check(bobby.name == "Bobby" and bobby.partial == true and bobby.level == 30, "only its first name known yet: partial")
-	db.book[bob].chars["Bobby-Realmy"].full = "Bobby Stone"
+	db.book[bob].chars["Bobby-"].full = "Bobby Stone"
 	check(bobby.partial == true and R.People(165)[2].name == "Bobby Stone" and R.People(165)[2].partial == false and R.People(165) == people,
 		"a surname learned shows without a rebuild")
 
@@ -949,7 +962,7 @@ do
 
 	-- Crafters.
 	local crafters = R.Crafters(LEATHER[2])
-	check(#crafters == 3 and crafters[1].id == first.id and crafters[2].id == "book:" .. cedric .. ":Cedric-Realmy" and crafters[3].id == "me:Anna-Realmy",
+	check(#crafters == 3 and crafters[1].id == first.id and crafters[2].id == "book:" .. cedric .. ":Cedric-" and crafters[3].id == "me:Anna-",
 		"who knows a recipe, best skill first")
 	check(#R.Crafters(LEATHER[3]) == 2 and #R.Crafters(2330) == 0, "only those who know it (Anna unlearned it)")
 	check(#R.Crafters(1) == 0, "a spell no line has: nobody")
@@ -1019,8 +1032,8 @@ do
 	Trade(CEDRIC, "Cedric-Realmy", t + 9, 60, "165:153:300,171:10:75,186:75:75")
 	Pass(me, 2)
 	check(R.Revision() > rev and R.People(165) ~= people, "a change moves the revision, and the lists are built anew")
-	check(PersonOf(R.People(165), "book:" .. cedric .. ":Cedric-Realmy").skill == 153, "with the new skill")
-	check(PersonOf(R.People(165), "book:" .. cedric .. ":Cedric-Realmy").known[LEATHER[2]], "a new skill leaves the list alone")
+	check(PersonOf(R.People(165), "book:" .. cedric .. ":Cedric-").skill == 153, "with the new skill")
+	check(PersonOf(R.People(165), "book:" .. cedric .. ":Cedric-").known[LEATHER[2]], "a new skill leaves the list alone")
 
 	-- German.
 	local de = Start(EVE, { friends = {}, fake = true, locale = "deDE", professions = { { name = "Alchimie", level = 5, max = 75 } } })
@@ -1043,14 +1056,14 @@ do
 	Say(me, CEDRIC, ("B2;cr;%s;Lone-Realmy;185;%d;1;1;%s"):format(bob, t + 1, R.Encode({ 818 })[1]))
 	Say(me, CEDRIC, ("B2;ct;%s;Stale-Realmy;%d;MAGE;33;185:40:75"):format(bob, t - 80 * 86400))
 	Pass(me, 2)
-	local lone = db.book[bob].chars["Lone-Realmy"]
+	local lone = db.book[bob].chars["Lone-"]
 	check(lone and lone.classFile == "MAGE" and lone.level == 33 and next(lone.days) == nil, "a character I only know by its recipes")
-	check(PersonOf(R.People(185), "book:" .. bob .. ":Lone-Realmy") ~= nil, "is in the tab")
+	check(PersonOf(R.People(185), "book:" .. bob .. ":Lone-") ~= nil, "is in the tab")
 	-- Chronicle's other pages and lists leave it out, without tripping over it.
 	local ok, err = pcall(function()
 		local listed = false
 		for _, character in ipairs(me.C.Characters()) do
-			listed = listed or character.key == "book:" .. bob .. ":Lone-Realmy"
+			listed = listed or character.key == "book:" .. bob .. ":Lone-"
 		end
 		check(not listed, "not on the pages of journals")
 		me.C.Accounts()
@@ -1079,19 +1092,19 @@ do
 	db = env.LefthyToolsChronicleDB
 	me.alive = { BOB, CEDRIC }
 	Pass(me, 65)
-	check(db.book[bob].chars["Lone-Realmy"] ~= nil, "a character with only recently stamped recipes stays")
-	check(db.book[bob].chars["Stale-Realmy"] == nil, "one with nothing newer than 60 days goes, its recipes too")
+	check(db.book[bob].chars["Lone-"] ~= nil, "a character with only recently stamped recipes stays")
+	check(db.book[bob].chars["Stale-"] == nil, "one with nothing newer than 60 days goes, its recipes too")
 	check(db.book[bob].recipeU == cOffer, "the account's stamp stays: it isn't asked for again")
-	check(PersonOf(R.People(185), "book:" .. bob .. ":Stale-Realmy") == nil and rev ~= nil, "and it's gone from the tab")
+	check(PersonOf(R.People(185), "book:" .. bob .. ":Stale-") == nil and rev ~= nil, "and it's gone from the tab")
 	check(me.C.Char().recipes and me.C.Char().recipes[171], "mine came through the saved data")
 
 	-- Saved data that can't be right.
 	local saved = Stop(me, true)
 	local book = saved.LefthyToolsChronicleDB.book
 	book[bob].recipeU = env.time() + 30 * 86400
-	book[bob].chars["Lone-Realmy"].recipes = "broken"
-	book[bob].chars["Bob-Realmy"].trade = 5
-	book[bob].chars["Bob-Realmy"].recipes = { [185] = { parts = "x" }, [171] = { v = env.time() + 30 * 86400, of = 1, parts = {} } }
+	book[bob].chars["Lone-"].recipes = "broken"
+	book[bob].chars["Bob-"].trade = 5
+	book[bob].chars["Bob-"].recipes = { [185] = { parts = "x" }, [171] = { v = env.time() + 30 * 86400, of = 1, parts = {} } }
 	saved.LefthyToolsChronicleDB.recipeU = env.time() + 30 * 86400
 	local opts = me.opts
 	opts.saved = saved
@@ -1099,9 +1112,9 @@ do
 	anna = me
 	local fromFuture = me.env.LefthyToolsChronicleDB
 	check(fromFuture.book[bob].recipeU == nil, "an impossible stamp on an account: asked again")
-	check(fromFuture.book[bob].chars["Lone-Realmy"].recipes == nil and fromFuture.book[bob].chars["Bob-Realmy"].trade == nil
-		and next(fromFuture.book[bob].chars["Bob-Realmy"].recipes) == nil, "records that can't be read go")
-	local mine = fromFuture.chars["Anna-Realmy"]
+	check(fromFuture.book[bob].chars["Lone-"].recipes == nil and fromFuture.book[bob].chars["Bob-"].trade == nil
+		and next(fromFuture.book[bob].chars["Bob-"].recipes) == nil, "records that can't be read go")
+	local mine = fromFuture.chars["Anna-"]
 	check(fromFuture.recipeU <= me.env.time() + 1000 and mine.recipes[171].v <= me.env.time() + 1000, "my own stamp from the future: everything stamped anew from now")
 	Pass(me, 3)
 	check(#me.env.ERRORS == 0, "no errors")
@@ -1112,7 +1125,7 @@ do
 	me.LT:SetModuleEnabled("chronicle", false)
 	Say(me, CEDRIC, ("B2;ct;%s;Late-Realmy;%d;MAGE;33;185:40:75"):format(bob, me.env.time()))
 	Pass(me, 2)
-	check(fromFuture.book[bob].chars["Late-Realmy"] == nil, "Chronicle off: nothing is taken")
+	check(fromFuture.book[bob].chars["Late-"] == nil, "Chronicle off: nothing is taken")
 	me.LT:SetModuleEnabled("chronicle", true)
 	Pass(me, 2)
 	check(#me.env.ERRORS == 0, "back on, no errors")
@@ -1130,19 +1143,19 @@ do
 
 	local function BobHasAnna()
 		local c = b.env.LefthyToolsChronicleDB.book[ANNA.acct]
-		c = c and c.chars["Anna-Realmy"]
+		c = c and c.chars["Anna-"]
 		return c and c.recipes and c.recipes[171] and c.recipes[185] and c.trade and b.env.LefthyToolsChronicleDB.book[ANNA.acct].recipeU
 	end
 	check(Run(90, BobHasAnna), "a friend online gets my lists")
-	local inBob = b.env.LefthyToolsChronicleDB.book[ANNA.acct].chars["Anna-Realmy"]
+	local inBob = b.env.LefthyToolsChronicleDB.book[ANNA.acct].chars["Anna-"]
 	local mine = a.C.Char()
 	check(inBob.recipes[171].v == mine.recipes[171].v and inBob.recipes[171].parts[1] == mine.recipes[171].parts[1],
 		"unchanged: the same stamps, the same text")
 	check(inBob.trade[171].skill == 120 and inBob.classFile == "MAGE", "and my skills")
-	local annaInBob = PersonOf(b.R.People(171), "book:" .. ANNA.acct .. ":Anna-Realmy")
+	local annaInBob = PersonOf(b.R.People(171), "book:" .. ANNA.acct .. ":Anna-")
 	check(annaInBob and annaInBob.known[2331] and annaInBob.account == "Annie", "in the friend's tab")
 	Run(10)
-	check(a.env.LefthyToolsChronicleDB.book[BOB.acct] and a.env.LefthyToolsChronicleDB.book[BOB.acct].chars["Bob-Realmy"].recipes[165], "and I get theirs")
+	check(a.env.LefthyToolsChronicleDB.book[BOB.acct] and a.env.LefthyToolsChronicleDB.book[BOB.acct].chars["Bob-"].recipes[165], "and I get theirs")
 
 	-- Nothing changes: quiet.
 	local from = #world.log + 1
@@ -1180,10 +1193,10 @@ do
 		return book and book.recipeU == annaStamp
 	end
 	check(Run(120, CedricHasAnna), "a third friend gets her list relayed while she's offline")
-	local inCedric = c.env.LefthyToolsChronicleDB.book[ANNA.acct].chars["Anna-Realmy"]
+	local inCedric = c.env.LefthyToolsChronicleDB.book[ANNA.acct].chars["Anna-"]
 	check(inCedric.recipes[171].parts[1] == partsThere and inCedric.recipes[171].v == v and inCedric.recipes[185] and inCedric.trade[185],
 		"relayed unchanged: her stamps, her text")
-	check(PersonOf(c.R.People(171), "book:" .. ANNA.acct .. ":Anna-Realmy") ~= nil, "she's in his tab")
+	check(PersonOf(c.R.People(171), "book:" .. ANNA.acct .. ":Anna-") ~= nil, "she's in his tab")
 
 	-- Eve hears of Anna's account from Bob, and neither asks nor keeps it: not her friend.
 	Run(30)
@@ -1195,7 +1208,7 @@ do
 		end
 	end
 	check(not asked, "and doesn't ask for it")
-	check(e.env.LefthyToolsChronicleDB.book[BOB.acct] and e.env.LefthyToolsChronicleDB.book[BOB.acct].chars["Bob-Realmy"].recipes[165], "Bob's own she gets")
+	check(e.env.LefthyToolsChronicleDB.book[BOB.acct] and e.env.LefthyToolsChronicleDB.book[BOB.acct].chars["Bob-"].recipes[165], "Bob's own she gets")
 	Stop(e)
 
 	-- Relay off: Bob keeps what he holds, and passes on nothing.
@@ -1204,7 +1217,7 @@ do
 	local late = Start(CEDRIC, { friends = { ANNA, BOB }, professions = {} })
 	Run(40)
 	check(late.env.LefthyToolsChronicleDB.book[ANNA.acct] == nil, "with relay off, friends' lists aren't passed on")
-	check(late.env.LefthyToolsChronicleDB.book[BOB.acct] and late.env.LefthyToolsChronicleDB.book[BOB.acct].chars["Bob-Realmy"], "his own still go")
+	check(late.env.LefthyToolsChronicleDB.book[BOB.acct] and late.env.LefthyToolsChronicleDB.book[BOB.acct].chars["Bob-"], "his own still go")
 	Set(b, "relay", true)
 	Stop(late)
 
@@ -1212,20 +1225,20 @@ do
 	local a2 = Start(ANNA, { friends = { BOB, CEDRIC, DORA }, saved = savedAnna, char = { "Ann", "Brook" }, professions = { LEATHERWORKING }, known = { LEATHER[5] } })
 	local function BobHasBoth()
 		local chars = b.env.LefthyToolsChronicleDB.book[ANNA.acct].chars
-		return chars["Ann-Realmy"] and chars["Ann-Realmy"].recipes and chars["Ann-Realmy"].recipes[165] and chars["Anna-Realmy"].recipes[171]
+		return chars["Ann-"] and chars["Ann-"].recipes and chars["Ann-"].recipes[165] and chars["Anna-"].recipes[171]
 	end
 	check(Run(90, BobHasBoth), "an alt's list reaches friends, and her first character's stays")
-	check(#a2.R.People(171) >= 1 and PersonOf(a2.R.People(171), "me:Anna-Realmy") and PersonOf(a2.R.People(165), "me:Ann-Realmy"), "both in her own tab")
-	check(PersonOf(a2.R.People(165), "me:Anna-Realmy") == nil, "each with its own professions")
+	check(#a2.R.People(171) >= 1 and PersonOf(a2.R.People(171), "me:Anna-") and PersonOf(a2.R.People(165), "me:Ann-"), "both in her own tab")
+	check(PersonOf(a2.R.People(165), "me:Anna-") == nil, "each with its own professions")
 
 	-- She'd rather not: off. What Bob holds stays until it's replaced.
 	Set(a2, "shareRecipes", false)
 	a2.env.KNOWN_SPELLS[LEATHER[6]] = true
 	a2.env.Fire("NEW_RECIPE_LEARNED", LEATHER[6])
-	local before = b.env.LefthyToolsChronicleDB.book[ANNA.acct].chars["Ann-Realmy"].recipes[165].v
+	local before = b.env.LefthyToolsChronicleDB.book[ANNA.acct].chars["Ann-"].recipes[165].v
 	Run(70)
 	check(a2.C.Char().recipes[165].v > before, "her own list goes on")
-	check(b.env.LefthyToolsChronicleDB.book[ANNA.acct].chars["Ann-Realmy"].recipes[165].v == before, "off: friends get nothing new, and keep what they have")
+	check(b.env.LefthyToolsChronicleDB.book[ANNA.acct].chars["Ann-"].recipes[165].v == before, "off: friends get nothing new, and keep what they have")
 	Stop(a2)
 	Stop(b)
 end

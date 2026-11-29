@@ -19,8 +19,11 @@ window) and `MinimapButton.lua`. They share `ns.Chronicle` (`C`).
 `LefthyToolsChronicleDB` (account-wide saved variable, so every character's journal can be
 browsed from any character):
 
-- `chars["Name-Realm"]`: `name` (the key's: the first name), `full` (the name the game shows: first
-  name and surname, from `UnitName`'s two returns), `guid`, `realm, classFile, race, level, first`
+- `chars["Name-"]` (no realm: see No realm in a key): `name` (the key's: the first name), `full` (the
+  name the game shows: first name and surname, from `UnitName`'s two returns), `guid`, `realm` (what
+  `GetRealmName` said when last played, "" since the game names none; nothing in Chronicle reads it),
+  `oldRealm` (the realm its key had before: only for older builds' keys on the way out, Sync.lua's
+  `WireKey`), `classFile, race, level, first`
   (when Chronicle first saw it), `events` (the timeline, oldest first, at most 1000), `stats` (counters, below),
   `zoneTime[zone]`, `killers[name]`, `levelTimes[level]`, `fastestLevel`, `levelStart`,
   `levelCounts[level] = { kills, quests }` (during that level; `levelFrom` holds the counters at
@@ -44,14 +47,47 @@ step doubles). `sync` (Sync.lua): the character's highlight counter and its days
 stamps. `store.book`: friends' journals (below); `store.lastSeenAt`, `feedSeenAt`, `recapWeek`,
 `myU`, `sharedAlts`, `identity` (1: the saved data's characters have been matched once, below).
 
-**The record's key** is the first name and realm (`UnitName`'s first return, as friends' builds
-have always known it), unless another character of mine has that first name on the realm (its
-`guid`, or a different `full` name, says so): then this one's key is its full name ("Cara
-Brightwater-Realm"), and so is its `name`. A new character takes the first name's key. `full` is
+**The record's key** is the first name and a "-" (`UnitName`'s first return, as friends' builds
+have always known it, `"Anna-"`: `name .. "-" .. LT.REALM`, whatever `GetRealmName` says), unless
+another character of mine has that first name (its `guid`, or a different `full` name, says so):
+then this one's key is its full name ("Cara Brightwater-"), and so is its `name`. A new character
+takes the first name's key. `full` is
 set at every login; a surname known from before stays when `UnitName` doesn't give one that time.
 
 `C.Fill` completes a record (records from older versions lack newer stats); every record is
 filled before it's shown.
+
+**No realm in a key.** In WoW: Forever the realm doesn't matter (one server per region and type, its
+sub-realms hidden), and since about 2026-11-20 the game names none (`GetRealmName()` is "", Core's
+`LT.REALM`, `LT.NoRealm`). Keys had the realm in them ("Anna-CAMWOW EU1 Realm 2 PvE"), so every
+character played since had two records: the old one and "Anna-" (the game's empty realm), the same
+GUID, its days and highlights split; friends' journals the same. Now no key holds a realm:
+- **Mine** (`MergeRealms`, Chronicle.lua, when Chronicle starts, before the key is chosen): a record
+  saved under a realm goes to the realm-less record with its GUID, else to its realm-less key, unless
+  another character has it (another GUID, or another full name: then the full name's key, as above;
+  if that's taken too it stays as it is). Two records of one character become one (`MergeChar`, the
+  way `C.Totals` adds characters up): counters added up, records (most gold, longest session, longest
+  AFK) the best; time per zone and deadly foes added up; zones, dungeons, bosses, rares and days
+  played joined; a day both have: the more complete one (more time played), never both added up;
+  time per level and the fastest level joined; the realm-less record's level start and session
+  counters move up by the other's counters (they counted from its 0); the timelines in one, oldest
+  first, the newest 1000; professions and recipes from the record scanned last; anything else the
+  realm-less one lacks from the other. The realm the key had is kept as `oldRealm`.
+- **Highlights' numbers.** Builds before this one numbered the highlights of the realm-less record
+  from 1 again (a new record), beside its realm record's numbers, which friends hold (a friend keeps
+  highlights by number). The first time this build starts (`store.realmless`), every realm-less
+  record's highlights and count move up by `NUMBERS_APART` (1000000); friends' clients do the same with
+  a realm-less key's highlights from older builds (Sync.lua), so the two never take each other's place.
+- **Friends' journals** (`MergeBook`, Sync.lua, on start): the same per account, the way records are
+  merged (newer stamps replace older ones; a day both have: the more complete; highlights by number;
+  the newer profile, full name and professions; recipes by list version). Two characters with one
+  first name and different GUIDs stay apart.
+- **Asked again, once** (`C.realmFix`: something merged, or this build starts for the first time):
+  older builds dropped every realm-less record they were sent (their `ValidKey` wants a realm) but
+  counted it, so they hold a journal "complete" without them. Everything of mine is stamped anew
+  (journals and recipes) and every friend's journal and recipe list is asked for again.
+- A second start finds nothing to merge and does nothing (no per-frame cost: it all runs in
+  `OnEnable`, over the saved records once). `store.sharedChar` and `store.recipeChar` lose their realm too.
 
 `C.LevelReport(level)` gives the level-up window (Misc Tweaks) the level before `level`:
 `{ took, kills, quests, fastest }` from `levelTimes` and `levelCounts`, or nil while Chronicle is
@@ -174,7 +210,7 @@ the open one's button greyed out:
   localized text. At most 250 entries drawn (only each character's newest 250 are merged), the rest
   summarized in one line.
 - **Statistics** (yours, `C.Totals()`): sections This session (the session going on), Characters
-  (a row per character: its full name in its class colour, other realms named, and its level: what only a
+  (a row per character: its full name in its class colour and its level: what only a
   character has), Time (time played since Chronicle; `/played` added up once every character has
   said it; days played, sessions, longest session, fastest level, average per level), Quests,
   Exploring, Combat, Travel (distance, by foot/riding/swimming/flight, jumps), Gold and loot (gold
@@ -231,7 +267,7 @@ the open one's button greyed out:
   plus the BattleTag and that character's latest highlight. Beacon off or nobody online: a line
   says so. **Not online**: a row per friend's character (`C.Characters()`) whose account has none
   online (someone playing one character isn't listed again with the others): Name, Level, BattleTag, Last played ("3 h ago"), This week (its time played in 7 days),
-  Latest news (icon, text, how long ago); the hover adds the realm, the account's characters with
+  Latest news (icon, text, how long ago); the hover adds the account's characters with
   their levels (up to three on one line; more one per line, the most played first, at most 10 and
   "... and N more": one line of them made the tooltip very wide) and the highlight's date. The corners count friends online and characters not
   online. Redrawn every 5 s (who's online and where changes all the time) and on feed changes (at
@@ -420,8 +456,17 @@ BattleTag.
   AFK, epics, levels, XP), the deadliest foe and favourite zone, class, level, when last played;
 - with the profile's stamp, the character's full name and GUID (an "a" record, below).
 
-A character goes by its record's key (`<Name-Realm>`: the first name's, see Data) in every record,
-as every build has known it.
+A character goes by its record's key (`<Name->`: the first name's, see Data) in every record. On
+the way out it carries a realm (`WireKey`): builds before this one take only keys with one (their
+`ValidKey`: `^[^%-]+%-.+$`; since the game named no realm they dropped every "Anna-" any build sent,
+counting it, so journals of characters played since were lost between all builds). So each key goes out
+with the realm those builds know the character by: `oldRealm` (its key's before), else
+`GetRealmName`'s if it says one, else "Forever" (`WIRE_REALM`); an older build keeps the character where
+it always had it. What comes in is taken without it (`Bare`, `LT.NoRealm`; `ValidKey` takes "Anna-" too),
+the realm kept as the book character's `oldRealm` for passing it on (not "Forever"). A highlight under a
+realm-less key (an older build's, for a character played since: numbered from 1 again) is kept
+`NUMBERS_APART` higher (see No realm in a key). The same goes for the recipes' `ct`/`cr` (Recipes.lua).
+`<Name-Realm>` below is that key.
 
 Every record has a stamp `u` from its author (`NextU`: `time()`, always above the last one,
 `store.myU`). Stamps: a highlight when recorded (`C.Stamp` from `Record`); a day when its numbers
@@ -623,13 +668,13 @@ spells are read once (`KnownOf`). A person: `id` (`me:<key>`, `book:<acct>:<key>
 A character in WoW: Forever has a first name and a surname. `UnitName` gives them apart (the
 surname as its second return: Blizzard's `NameUtil.FormatUnitNameForDisplay` joins them with a
 space), the game shows them together ("Anna Brook"), and so does Battle.net (`characterName`, so
-Beacon's `peer.name`). Journals have always gone by the first name and realm ("Anna-Realm", the key
+Beacon's `peer.name`). Journals have always gone by the first name ("Anna-", the realm in it gone, see Data; the key
 every build sends), while Beacon's live news (`store.friends`) and older builds' days
 (`store.friendStats`) go by the full name: the same character arrived under two names, and showed
 up twice (news twice, its days counted twice, a row each, an account's row next to its own).
 
 So every character has one identity: mine its `store.chars` key (`me:<key>`), a friend's its
-journal's (`book:<acct>:<Name-Realm>`), and one only known from live days its name
+journal's (`book:<acct>:<Name->`), and one only known from live days its name
 (`friend:<full name>`). Characters.lua matches a full name from Battle.net (with the friend's account,
 class and GUID where known) to a journal's character (`FindBook`): by GUID; else by the full name
 (the journal's own from its author's `a` record, or learned); else by the first name while the
