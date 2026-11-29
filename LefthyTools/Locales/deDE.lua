@@ -1737,6 +1737,7 @@ L["Brings more than playing normally: at least %s an hour"] = "Bringt mehr als n
 L["Worth it: at least %s"] = "Lohnt sich: mindestens %s"
 
 L["Prices from %s"] = "Preise von %s"
+L["Auction house prices from one day only"] = "AH-Preise von nur einem Tag"
 L["%d items have no price yet: counted as nothing"] = "%d Items haben noch keinen Preis: als nichts gezählt"
 L["Fight"] = "Kampf"
 L["Your pace is from level %d"] = "Dein Tempo stammt von Level %d"

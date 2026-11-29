@@ -639,7 +639,11 @@ or estimates are written with "~" and two digits.
 
 **No price, no number.** An item's worth is the better of a vendor (`P.Vendor`) and the auction house
 (`P.AHSale(item, 1)`: after the cut and the deposit lost), the auction house only with a robust `value`
-that isn't `unstable` or of low confidence. An item with neither counts as nothing and is said; when such
+that isn't `unstable` or of low confidence, or one of a single day (`days` 1, which `P.Confidence` calls low)
+that's fresh (seen within `P.STALE`, as high asks), not unstable and with `X.ONE_DAY_QTY` (5) or more listed
+at that scan (`X.OneDay`; its value says `oneDay`): an idea resting on one gets low confidence and the line
+"Auction house prices from one day only". It's never a solid price (`X.Solid` wants 3 days), so Worth your
+time still leaves it out. An item with neither counts as nothing and is said; when such
 items make up a quarter or more of an idea's chances (or a craft's reagents aren't all priced, `complete
 == false`), the idea gets `missing` (those items) and no `perHour`/`once`: listed after the others, not
 ranked.

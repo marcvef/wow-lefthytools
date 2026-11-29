@@ -791,6 +791,37 @@ do
 	FIX[YOUNG] = nil
 end
 
+section("whypoor_methods: one day of prices")
+do
+	local ONE, THIN, OLD, SHAKY = 90011, 90012, 90013, 90014
+	local function Day(qty, extra)
+		local f = { value = 2000, low = 1900, qty = qty, perDay = 5, sells = 0.9, confidence = "low", days = 1 }
+		for k, v in pairs(extra or {}) do f[k] = v end
+		return f
+	end
+	FIX[ONE] = { "Fresh Thing", 10, Day(X.ONE_DAY_QTY) }
+	FIX[THIN] = { "Thin Thing", 10, Day(X.ONE_DAY_QTY - 1) }
+	FIX[OLD] = { "Old Day Thing", 10, Day(20, { age = W.Prices.STALE + 60 }) }
+	FIX[SHAKY] = { "Shaky Day Thing", 10, Day(20, { unstable = true }) }
+	local job = { values = {} }
+	local v = X.Value(job, ONE)
+	check(v.source == "ah" and v.oneDay == true and v.each == math.floor(2000 * 0.95), "one fresh day with enough listed: its price counts")
+	check(X.Value(job, THIN).source == "vendor" and not X.Value(job, THIN).oneDay, "too few listed: not used (the vendor's)")
+	check(X.Value(job, OLD).source == "vendor", "older than the stale limit: not used")
+	check(X.Value(job, SHAKY).source == "vendor", "unstable: not used")
+	check(X.Value(job, LOWCONF).source == "vendor", "low confidence over several days: still not used")
+	check(X.Value(job, 2589).source == "ah" and not X.Value(job, 2589).oneDay, "a sure price: as before, not marked")
+	local idea = { confidence = "high", basis = "yours", warnings = {} }
+	X.UseValue(idea, v)
+	check(idea.confidence == "low" and idea.basis == "prices", "the idea: less sure (low), resting on prices")
+	check(warned(idea, L["Auction house prices from one day only"]), "and said")
+	local sure = { confidence = "high", basis = "yours", warnings = {} }
+	X.UseValue(sure, X.Value(job, 2589))
+	check(sure.confidence == "high" and #sure.warnings == 0, "a sure price: no such line")
+	check(not X.Solid(ONE), "never a solid price (Worth your time still wants 3 days)")
+	for _, id in ipairs({ ONE, THIN, OLD, SHAKY }) do FIX[id] = nil end
+end
+
 ---------------------------------------------------------------------------
 -- Put back
 ---------------------------------------------------------------------------
