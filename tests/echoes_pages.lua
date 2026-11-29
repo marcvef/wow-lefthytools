@@ -228,7 +228,12 @@ local function header(n, t0, a)
 	return ("E1;%s;%s;%d;%d;enUS;%s;%s"):format(a or acct, STORE, n, t0, select(2, GetBuildInfo()), LT.version)
 end
 local function charLine(key, full, guid)
-	return ("C0;%s;%s;%s;%s;Human;3;%d;Alliance"):format(key or "Lefthy-", full or "Lefthy", guid or UnitGUID("player"),
+	-- (the full name: Chronicle's record of it when an earlier test file made one, as E.Character takes it)
+	local record = type(LefthyToolsChronicleDB) == "table" and type(LefthyToolsChronicleDB.chars) == "table"
+		and LefthyToolsChronicleDB.chars["Lefthy-"]
+	local known = type(record) == "table" and type(record.full) == "string" and record.full ~= "Lefthy" and record.guid == UnitGUID("player")
+		and record.full or nil
+	return ("C0;%s;%s;%s;%s;Human;3;%d;Alliance"):format(key or "Lefthy-", full or known or "Lefthy", guid or UnitGUID("player"),
 		select(2, UnitClass("player")), UnitLevel("player"))
 end
 

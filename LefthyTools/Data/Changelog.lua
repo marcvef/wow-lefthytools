@@ -704,5 +704,11 @@ ns.CHANGELOG = {
 	{ id = 232, module = "lodestar",
 		en = { "Lodestar: quest items in NPC tooltips", "Hover a mob that drops an item for a quest in your log and its tooltip shows how many you have of how many you need, and the item's name. Part of the \"Quest lines in NPC tooltips\" setting." },
 		de = { "Lodestar: Questitems im NPC-Tooltip", "Wenn du mit der Maus über ein Mob fährst, das ein Item für eine Quest in deinem Questlog droppt, zeigt sein Tooltip, wie viele du davon hast und wie viele du brauchst, samt Itemname. Gehört zur Einstellung \"Quest lines in NPC tooltips\"." } },
+	{ id = 233, module = "general",
+		en = { "One character again, one price list", "Since Nov 20 the game no longer names your realm, so your characters were kept twice (journal, flight points, Echoes), your auction house prices started over, and friends' journals stopped syncing. Everything is merged back into one, and journals and recipes sync anew once." },
+		de = { "Wieder ein Charakter, eine Preisliste", "Seit dem 20. November nennt das Spiel deinen Realm nicht mehr, darum waren deine Charaktere doppelt gespeichert (Journal, Flugpunkte, Echoes), deine Auktionshauspreise fingen von vorn an und die Journale von Freunden wurden nicht mehr abgeglichen. Alles ist wieder zusammengeführt, und Journale und Rezepte werden einmal neu abgeglichen." } },
+	{ id = 234, module = "whypoor",
+		en = { "Ideas use fresh AH prices", "An auction house price with only one day of scans now counts in the ideas, marked as less sure, instead of the vendor's price; an idea its vendor prices already made worth it stays in the list." },
+		de = { "Ideen nutzen frische AH-Preise", "Ein Auktionshauspreis mit nur einem Tag an Scans zählt jetzt in den Ideen, als weniger sicher markiert, statt des Händlerpreises; eine Idee, die schon mit Händlerpreisen lohnt, bleibt in der Liste." } },
 	-- New entries go here, at the end.
 }

@@ -240,7 +240,7 @@ minimap, and you on theirs, without being in a group.
 - **Error reports:** whoever looks after LefthyTools switches on *Collect my friends' error
   reports*. Then LefthyTools errors on their friends' computers reach them by themselves (each
   error once per session; a chat line says where it went), and anyone can write one:
-  `/lefthy report <what happened>` adds the LefthyTools and WoW build, language, realm, faction
+  `/lefthy report <what happened>` adds the LefthyTools and WoW build, language, faction
   and the last links clicked. Reports wait until a collector is online; `/lefthy reports` shows
   the collected ones, ready to copy. A friend on an older build who reports an error that's
   already fixed gets one line in their chat (at most once a day per error): update with
@@ -669,13 +669,14 @@ across the top with your goal: "Mount: 34g of 100g · ~3g/h · at this rate at l
 minutes; setting *Scan the whole auction house when it opens*), a little each frame so nothing stutters. The
 line above the list says what's going on ("Reading the auction house: 45%", "Working them out: step 7 of 11")
 and when the next whole scan can be. Two weeks of each item's lowest price give its
-usual price; prices that jump around are marked unstable and left out of the ideas. Items on your Stocks watch
+usual price; prices that jump around are marked unstable and left out of the ideas. A price with only one day of
+scans counts too while it's fresh, marked as less sure. Items on your Stocks watch
 list keep more: every scan's price for a month and each day's open, high, low and close for three years. Your Beacon
-friends on the same realm and side share their scans with you (and you yours), so one visit to the
+friends on the same server type (Normal, PvP, RP...) and side share their scans with you (and you yours), so one visit to the
 auction house helps everyone; their scans of the items you watch also go into your charts (marked as theirs), so
 the hours you weren't there are filled in. Chronicle's crafting margins use the same prices.
 
-**Crafting** (the tab; it was Chronicle's crafting margins): your characters' recipes on this realm with what they
+**Crafting** (the tab; it was Chronicle's crafting margins): your characters' recipes with what they
 cost, bring and make per hour, by gold per hour or profit per craft, one profession or all; a recipe's details show
 each reagent and where it comes from, "Check AH", **"Check all my recipes"** (every recipe's prices at once) and
 "Show in my profession window"; the same "Check all my recipes" when nothing is picked. A **Margins** button on your profession window opens it on that recipe. A recipe's cost takes the cheapest way to get each reagent: the auction house, a
