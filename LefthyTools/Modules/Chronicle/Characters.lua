@@ -638,6 +638,7 @@ function C.FriendNews()
 							entry.level = tonumber(e.a)
 						elseif e.k == "death" then
 							entry.foe, entry.where = e.a ~= "" and e.a or nil, e.b
+							entry.cause = C.CauseOf(entry.foe)
 						end
 						list[#list + 1] = entry
 					end

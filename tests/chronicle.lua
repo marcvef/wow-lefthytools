@@ -240,6 +240,40 @@ do
 	check(printedSince(pmark):find("this session: ", 1, true), "/chronicle session")
 end
 
+section("Chronicle: stupid deaths")
+do
+	local function die(prepare)
+		STATE.dead = false
+		Fire("PLAYER_ALIVE")
+		Advance(12) -- (alive for a while: the last death can't repeat)
+		prepare()
+		STATE.dead = true
+		Fire("PLAYER_DEAD")
+		local e = lastEvent("death")
+		STATE.dead = false
+		Fire("PLAYER_ALIVE")
+		Advance(12)
+		return e
+	end
+	local before = me.killers.Hogger
+	local n0 = #me.events
+	local fall = die(function() Fire("CHAT_MSG_COMBAT_SELF_HITS", "You fall and lose 120 health.") end)
+	check(fall.cause == "fall" and fall.foe == "Fall damage", "a fall line in chat: died of fall damage, got " .. tostring(fall.cause))
+	local lava = die(function() Fire("CHAT_MSG_COMBAT_SELF_HITS", "You lose 90 health for swimming in lava.") end)
+	check(lava.cause == "lava", "lava, got " .. tostring(lava.cause))
+	local afkDeath = die(function() STATE.afk = true end)
+	STATE.afk = false
+	check(afkDeath.cause == "afk" and afkDeath.foe == "While AFK", "dying AFK, got " .. tostring(afkDeath.cause))
+	local plain = die(function() end)
+	check(plain.cause == nil and me.killers["Fall damage"] == nil and me.killers.Hogger == before, "an ordinary death isn't one, and causes aren't nemeses")
+	local lines = CH.StupidDeathLines(time() - 3600, time() + 1)
+	check(#lines == 1 and lines[1]:find(": 3 (", 1, true) and lines[1]:find("Fall damage", 1, true) and lines[1]:find("While AFK", 1, true),
+		"the ranking counts them: " .. tostring(lines[1]))
+	check(CH.CauseOf("Lava") == "lava" and CH.CauseOf("Hogger") == nil, "friends' cause texts are known again")
+	local news = CH.NewsFields(afkDeath)
+	check(news == "While AFK", "a friend's build gets the cause as the foe text, got " .. tostring(news))
+end
+
 section("Chronicle: friends")
 do
 	anna("H2") -- Anna is around (and known by name) again

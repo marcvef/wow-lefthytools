@@ -315,11 +315,15 @@ function handlers.PLAYER_DEAD()
 	deadSince = now
 	local foe = lastFoeAt and now - lastFoeAt <= FOE_MEMORY and lastFoe or nil
 	Add("deaths")
-	if foe then
+	-- Your own doing (Mishaps.lua): the cause goes in the foe's place, as text friends' builds show.
+	local cause = C.DeathCause and C.DeathCause(now)
+	if cause then
+		foe = C.CauseWire(cause)
+	elseif foe then
 		char.killers[foe] = (char.killers[foe] or 0) + 1
 	end
 	local area, sub = ZoneAndSubzone()
-	Record("death", { zone = area, sub = sub, foe = foe, level = UnitLevel("player") })
+	Record("death", { zone = area, sub = sub, foe = foe, cause = cause, level = UnitLevel("player") })
 	lastFoe, lastFoeAt = nil, nil
 end
 
@@ -672,6 +676,9 @@ local function Tick(now, elapsed)
 	end
 	TrackTravel()
 	TrackTarget(now)
+	if C.MishapsTick then
+		LT.Guard("C.MishapsTick", C.MishapsTick, now) -- Mishaps.lua: falling, breath
+	end
 	-- The other files' hooks go through LT.Guard: one that fails doesn't stop the tick, and rests a
 	-- while instead of failing every second.
 	LT.Guard("C.ShareDays", C.ShareDays, now) -- Live.lua: my days for friends' graphs (older builds')
@@ -1025,6 +1032,9 @@ function M:OnEnable()
 	lastTick, sinceTick = GetTime(), 0
 	driver:Show()
 	C_Timer.After(0, UpdateMinimapButton) -- MinimapButton.lua
+	if C.MishapsEnable then
+		C.MishapsEnable() -- Mishaps.lua
+	end
 	if C.SyncEnable then
 		C.SyncEnable() -- Sync.lua
 	end
@@ -1037,6 +1047,9 @@ end
 function M:OnDisable()
 	events:UnregisterAllEvents()
 	driver:Hide()
+	if C.MishapsDisable then
+		C.MishapsDisable()
+	end
 	C.LiveDisable() -- (highlights not sent yet go)
 	if C.SyncDisable then
 		C.SyncDisable()
@@ -1266,12 +1279,27 @@ function M:OnSlashCommand(msg)
 		if Wn then
 			Wn.Open("crafting")
 		end
+	elseif cmd == "dumb" or cmd == "dumb last" or cmd == "dumb share" then
+		local last = cmd == "dumb last"
+		local from, upTo = C.WeekRange(last)
+		local lines = C.StupidDeathLines(from, upTo)
+		if #lines == 0 then
+			self:Print("no stupid deaths " .. (last and "last" or "this") .. " week.")
+		elseif cmd == "dumb share" then
+			C.ShareLine("Stupid deaths this week: " .. table.concat(lines, "  "))
+		else
+			self:Print("stupid deaths " .. (last and "last" or "this") .. " week:")
+			for _, line in ipairs(lines) do
+				print("   " .. line)
+			end
+		end
 	elseif cmd == "minimap" then
 		LT:SetModuleSetting(self, "minimapButton", not self.db.minimapButton)
 		self:Print("minimap button " .. (self.db.minimapButton and "on." or "off."))
 	else
 		self:Print("/chronicle - open or close the journal")
 		self:Print("/chronicle session - this session in one line")
+		self:Print("/chronicle dumb - this week's stupid deaths (dumb last: last week, dumb share: to LTC)")
 		self:Print("/chronicle margins - your recipes' crafting margins")
 		self:Print("/chronicle minimap - show or hide the minimap button")
 		self:Print("/chronicle settings - Chronicle's settings")

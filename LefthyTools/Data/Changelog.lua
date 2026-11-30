@@ -713,5 +713,8 @@ ns.CHANGELOG = {
 	{ id = 235, module = "whypoor",
 		en = { "Ideas: each item explained", "An idea's items say how often they drop (\"79% a kill\"); hover one for its numbers: how many an hour, its price and how sure it is, and how much of the idea it makes. Click one for its price chart. Items no longer show as numbers while their names load, in the Stocks search either." },
 		de = { "Ideen: jedes Item erklärt", "Die Items einer Idee sagen, wie oft sie droppen (\"79% pro Kill\"); Maus darüber für die Zahlen: wie viele pro Stunde, ihr Preis und wie sicher er ist und wie viel der Idee sie ausmachen. Klick für ihr Preis-Chart. Items erscheinen nicht mehr als Nummern, solange ihre Namen laden, auch nicht in der Stocks-Suche." } },
+	{ id = 236, module = "chronicle",
+		en = { "Stupid deaths", "Chronicle notes when you kill yourself: a fall, lava, slime, fire, drowning, fatigue, your own spell or Shadow Word: Death, dying AFK. /chronicle dumb shows this week's ranking among you and your friends (dumb last, dumb share), and the weekly recap names the stupidest." },
+		de = { "Dumme Tode", "Chronicle merkt sich, wenn du dich selbst umbringst: Sturz, Lava, Schleim, Feuer, Ertrinken, Erschöpfung, dein eigener Zauber oder Schattenwort: Tod, Tod beim AFK-Sein. /chronicle dumb zeigt die Wochenrangliste unter dir und deinen Freunden (dumb last, dumb share), und der Wochenrückblick nennt die dümmsten." } },
 	-- New entries go here, at the end.
 }

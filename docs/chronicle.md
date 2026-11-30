@@ -9,7 +9,7 @@ highlights, D2/K2 days, the feed), `Characters.lua` (who is who:
 accounts, names, matching; the characters, accounts and news every page uses), `Sync.lua` (friends'
 journals: publishing, passing on), `Recipes.lua` (professions and recipes: the scan, their sync, the lists
 for the Professions tab), `Recap.lua` (chat: catch-up, weekly recap, sharing; the
-leaderboards), `Canvas.lua` (the pages' drawing kit: a pooled canvas, cards, bars, tables),
+leaderboards), `Mishaps.lua` (stupid deaths: the cause, the weekly ranking), `Canvas.lua` (the pages' drawing kit: a pooled canvas, cards, bars, tables),
 `Graphs.lua` (the Graphs page, a friend's too), `Compare.lua` (the Compare page), `Professions.lua` (the
 Professions tab), `Window.lua` (the
 window) and `MinimapButton.lua`. They share `ns.Chronicle` (`C`).
@@ -101,6 +101,7 @@ Handlers only count or append; nothing in them draws or sends.
 |---|---|
 | `level` (+ how long the level took, in time played) | `PLAYER_LEVEL_UP` |
 | `death` (zone, subzone, foe, level) | `PLAYER_DEAD`; foe = your last attackable target while in combat, if within 15 s (the tick notes it). Once per death: the game can fire it again within seconds, so it counts again only after the tick has seen you alive (`UnitIsDeadOrGhost`), 10 s at the earliest (`DEATH_REPEAT`; a /reload while dead isn't another). Deaths saved twice before (mine, friends' journals) are shown once: the Timeline, News and Compare's symbols leave out a character's death within 10 s of the one before |
+| `death`'s `cause` (own doing) | Mishaps.lua, read at `PLAYER_DEAD` (`C.DeathCause`): dying AFK (`UnitIsAFK`) first; else the last environmental damage line in `CHAT_MSG_COMBAT_SELF_HITS` (the `VSENVIRONMENTALDAMAGE_*_SELF` globals turned into patterns: fall, lava, slime, fire, drowning, fatigue); my own spell hitting me (`SPELLLOGSELFSELF` and its crit/school variants: own spell, trap, explosive; Shadow Word: Death's backlash when its name or a cast of spell 32379/32996/48157 matches); else the tick's samples (`IsFalling`, a breath/exhaustion mirror timer under 3 s), all within 4 s of the death. The combat log can't be registered, so a pet, a mob pulled by accident, a friendly NPC or a guard can't be told apart (not counted). The cause also becomes the death's `foe` text in English (what friends' builds, old ones too, show as "Died to Fall damage"; `C.CauseOf` reads it back) and is no nemesis (`killers`) |
 | `zone` (first visit) | tick after `ZONE_CHANGED_NEW_AREA` / `PLAYER_ENTERING_WORLD`, `GetRealZoneText` |
 | `dungeon` (first visit; every entry counts as a run) | same, `IsInInstance` party/raid + `GetInstanceInfo` |
 | `boss` (first kill of each; every kill counted) | `ENCOUNTER_END` with success, or `BOSS_KILL`; the same name within 30 s counts once |
@@ -579,6 +580,15 @@ with its own chat line): the most notable three (level-ups first), zones and dea
 counted ("died 3 times"), "+N more". **Weekly recap** (`weeklyRecap`): 2 minutes after starting,
 once per week (`store.recapWeek`, the week's Monday): last week's leading character of each
 category, if characters of at least two accounts played. Both in English like all chat output.
+
+## Stupid deaths
+
+`Mishaps.lua`: `C.CAUSES` (key, English wire name, translated text), `C.StupidDeaths(from, upTo)` (per character,
+mine from every journal's `events`, friends' from `C.FriendNews()`; each death with a cause counts once),
+`C.StupidDeathLines` (chat, top 5, "1. Anna: 3 (2x Fall damage, Lava)"), `C.WeekRange(last)` (Monday on, or
+last Monday to this one). `/chronicle dumb` prints this week's, `dumb last` last week's, `dumb share` sends this
+week's to LTC. The weekly recap adds the top three of last week. Friends' deaths show it once their build or
+an older one syncs the journal (the foe text is the cause).
 
 ## Recipes: scanning and syncing
 

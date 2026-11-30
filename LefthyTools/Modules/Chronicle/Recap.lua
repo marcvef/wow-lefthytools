@@ -88,7 +88,7 @@ end
 
 local NEWS_CHAT = {
 	level = function(f) return ("reached level %s"):format(f.level or f.a or "?") end,
-	death = function(f) return f.foe and ("died to %s"):format(f.foe) or "died" end,
+	death = function(f) return f.cause and ("died: %s"):format(C.CauseWire(f.cause)) or f.foe and ("died to %s"):format(f.foe) or "died" end,
 	zone = function(f) return ("discovered %s"):format(f.a) end,
 	dungeon = function(f) return ("entered %s"):format(f.a) end,
 	boss = function(f) return ("defeated %s"):format(f.a) end,
@@ -232,6 +232,12 @@ local function Recap(now)
 	M:Print("last week's leaderboard (Chronicle):")
 	for _, line in ipairs(lines) do
 		print("   |cffffd200•|r " .. line)
+	end
+	if C.StupidDeathLines then
+		local stupid = C.StupidDeathLines(C.WeekRange(true))
+		if stupid[1] then
+			print("   |cffffd200•|r stupidest deaths: " .. table.concat(stupid, "  ", 1, math.min(3, #stupid)))
+		end
 	end
 end
 

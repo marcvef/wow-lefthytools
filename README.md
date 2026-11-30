@@ -379,6 +379,7 @@ version they have), or once they play it with an up-to-date LefthyTools.
 - **While you were away:** a minute after you log in, a chat line per friend with what they did
   since you last played. Once a week, **last week's leaderboard** in chat.
 - `/chronicle session` prints this session in one line; the AFK screen shows it too.
+- **Stupid deaths:** a death that was your own doing is named in the timeline: a fall, lava, slime, fire, drowning, fatigue, your own spell, trap or explosive, Shadow Word: Death's backlash, or dying AFK. `/chronicle dumb` ranks this week's among you and your friends (`dumb last`, `dumb share` to LTC), and the weekly recap names the stupidest. Your pet, a mob pulled by accident or a guard can't be told apart: the game hides the combat log from addons.
 
 Everything counts from when Chronicle first saw a character. It's recorded in the background
 once a second, so it costs nothing you'd notice.

@@ -72,7 +72,8 @@ local TEXT = {
 		return text
 	end,
 	death = function(e)
-		local text = e.foe and L["Died to %s"]:format(e.foe) or L["Died"]
+		local cause = e.cause or C.CauseOf(e.foe)
+		local text = cause and L["Died: %s"]:format(C.CauseName(cause)) or e.foe and L["Died to %s"]:format(e.foe) or L["Died"]
 		local where = Where(e.zone, e.sub)
 		if where then
 			text = text .. " - " .. where

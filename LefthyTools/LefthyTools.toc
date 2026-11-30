@@ -88,6 +88,7 @@ Modules\Chronicle\Characters.lua
 Modules\Chronicle\Sync.lua
 Modules\Chronicle\Recipes.lua
 Modules\Chronicle\Recap.lua
+Modules\Chronicle\Mishaps.lua
 Modules\Chronicle\Canvas.lua
 Modules\Chronicle\Graphs.lua
 Modules\Chronicle\Compare.lua

@@ -417,7 +417,7 @@ function C.NewsFields(e)
 	if k == "level" then
 		a, b = e.level, e.zone
 	elseif k == "death" then
-		a, b = e.foe, e.sub and (e.zone .. " - " .. e.sub) or e.zone
+		a, b = e.cause and C.CauseWire(e.cause) or e.foe, e.sub and (e.zone .. " - " .. e.sub) or e.zone
 	elseif k == "zone" then
 		a = e.zone
 	elseif k == "boss" then
