@@ -710,5 +710,8 @@ ns.CHANGELOG = {
 	{ id = 234, module = "whypoor",
 		en = { "Ideas use fresh AH prices", "An auction house price with only one day of scans now counts in the ideas, marked as less sure, instead of the vendor's price; an idea its vendor prices already made worth it stays in the list." },
 		de = { "Ideen nutzen frische AH-Preise", "Ein Auktionshauspreis mit nur einem Tag an Scans zählt jetzt in den Ideen, als weniger sicher markiert, statt des Händlerpreises; eine Idee, die schon mit Händlerpreisen lohnt, bleibt in der Liste." } },
+	{ id = 235, module = "whypoor",
+		en = { "Ideas: each item explained", "An idea's items say how often they drop (\"79% a kill\"); hover one for its numbers: how many an hour, its price and how sure it is, and how much of the idea it makes. Click one for its price chart. Items no longer show as numbers while their names load, in the Stocks search either." },
+		de = { "Ideen: jedes Item erklärt", "Die Items einer Idee sagen, wie oft sie droppen (\"79% pro Kill\"); Maus darüber für die Zahlen: wie viele pro Stunde, ihr Preis und wie sicher er ist und wie viel der Idee sie ausmachen. Klick für ihr Preis-Chart. Items erscheinen nicht mehr als Nummern, solange ihre Namen laden, auch nicht in der Stocks-Suche." } },
 	-- New entries go here, at the end.
 }

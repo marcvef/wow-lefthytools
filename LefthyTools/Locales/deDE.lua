@@ -1854,7 +1854,47 @@ L["jumps around"] = "schwankt stark"
 
 
 -- WhyPoor?: the window (Window.lua)
-L["Price on your auction house"] = "Preis in deinem Auktionshaus"
+-- An idea's items (WhyPoor/Window.lua: D.IdeaItemEnter, Wn.PerText)
+L["Price on your auction house: %s"] =
+	"Preis in deinem Auktionshaus: %s"
+L["Hover an item for its numbers; click: its price chart; right-click: copy its name, search the auction house, watch it."] =
+	"Maus über ein Item für seine Zahlen; Klick: sein Preis-Chart; Rechtsklick: Namen kopieren, im Auktionshaus suchen, beobachten."
+L["a kill"] =
+	"pro Kill"
+L["a pocket"] =
+	"pro Taschendiebstahl"
+L["a catch"] =
+	"pro Fang"
+L["a node"] =
+	"pro Vorkommen"
+L["%s%% %s"] =
+	"%s%% %s"
+L["~%s %s"] =
+	"~%s %s"
+L["In this idea"] =
+	"In dieser Idee"
+L["About %s an hour, at %d kills an hour"] =
+	"Etwa %s pro Stunde, bei %d Kills pro Stunde"
+L["About %s an hour"] =
+	"Etwa %s pro Stunde"
+L["%s each on your auction house, after the cut"] =
+	"%s pro Stück in deinem Auktionshaus, nach der Gebühr"
+L["scanned %s"] =
+	"gescannt %s"
+L["%d days of prices"] =
+	"%d Tage an Preisen"
+L["%s each from a vendor"] =
+	"%s pro Stück beim Händler"
+L["No price known: counted as nothing"] =
+	"Kein Preis bekannt: zählt als nichts"
+L["A vendor pays %s"] =
+	"Ein Händler zahlt %s"
+L["Brings about %s an hour"] =
+	"Bringt etwa %s pro Stunde"
+L["%d%% of this idea"] =
+	"%d%% dieser Idee"
+L["Click: its price chart · Right-click: more"] =
+	"Klick: sein Preis-Chart · Rechtsklick: mehr"
 L["One day of prices so far: a few more days show whether it's steady."] =
 	"Bisher ein Tag Preise: ein paar Tage mehr zeigen, ob er stabil ist."
 L["No prices yet: open the auction house."] = "Noch keine Preise: öffne das Auktionshaus."
@@ -2167,8 +2207,6 @@ L["Price up %d%% in %d days"] = "Preis %d%% höher in %d Tagen"
 L["Price down %d%% in %d days"] = "Preis %d%% niedriger in %d Tagen"
 L["Price steady over %d days (%s%d%%)"] = "Preis stabil über %d Tage (%s%d%%)"
 L["Its price jumps around."] = "Der Preis schwankt stark."
-L["Right-click an item: copy its name, search the auction house, watch it."] =
-	"Rechtsklick auf ein Item: Namen kopieren, im Auktionshaus suchen, auf die Watchlist."
 L["Copy name"] = "Namen kopieren"
 L["Search on the AH"] = "Im AH suchen"
 L["WhyPoor?: %s is on your watch list (Stocks)."] = "WhyPoor?: %s ist auf deiner Watchlist (Stocks)."

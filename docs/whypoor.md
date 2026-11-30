@@ -1156,7 +1156,22 @@ Buy page first when needed, then `SearchBar:StartSearch`), Add to / Remove from 
 dashboard. A modified click: `HandleModifiedItemClick` (chat link, the auction house's search box, dressing room).
 `Ia.AcceptLinks(box, onItem)`: a box that takes shift-clicked items while it has the focus (a post-hook on
 `ChatFrameUtil.InsertLink` and `ChatEdit_InsertLink`, the same link once): the Stocks search (`St.Pick`) and the
-dashboard's add box (`Ds.AddItem`).
+dashboard's add box (`Ds.AddItem`). A plain click on a details' item row opens its big chart (`W.Chart.Open`).
+
+**An idea's items** (the details' Items): each row says how many an hour and how many each time
+(`Wn.PerText(it.per, it.unit)`: "79% a kill" under one, "~1.4 a kill" above; a pocket, a catch, a node; `X.Items` keeps
+`per` and `unit`), the price at its right as before. Hovering one (`D.IdeaItemEnter`): the game's tooltip, then "In this
+idea": each time (and what it rests on), about how many an hour at how many kills, its price (each on the auction
+house after the cut, when scanned, how many days, "jumps around") or a vendor's (or none: counted as nothing), what a
+vendor pays when the AH price is used, what it brings an hour and its share of the idea. The small graph under them
+is one item's: the idea's main steady AH item (`idea.star`), named in its heading.
+
+**Names the client doesn't have yet**: an idea's texts carry `{item:<id>}` for them (Methods.lua's `X.ItemName`; the
+ideas are worked out again when the name comes), which the window shows by name (`Wn.Names` in `D.Text`, the list rows
+and their tooltips), `#<id>` until then; `Wn.ItemName` asks for the name (`Wn.Await`), and `Wn.namer` listens to
+`GET_ITEM_INFO_RECEIVED` only while some are awaited: an awaited one coming draws the window again on the next frame.
+Others that show names listen through `Wn.nameListeners`: the Stocks dropdown (`St.Marked` shows the index's
+lower-case name in grey while one is asked for, `St.NameCame` lays it out again on the next frame).
 
 **Will it sell?** (Window.lua): `Wn.SellItem(idea)`: what a deal sells on the auction house (a flip's, vendor flip's
 or limited item's own; a disenchant's most worth result). `Wn.WillSell(item)` (kept per item until `P.Revision`

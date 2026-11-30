@@ -220,6 +220,19 @@ Step()
 check(Sugg() == "9905,9901,9904,9902,9903" and rows[5].Name:GetText() == "|cff0070ddUltra|r|cffffd200zorb|r|cff0070dd Gem|r",
 	"after the full search: the names that have it anywhere, last: " .. Sugg())
 check(Items() == "9904,9905,9901,9902,9903", "the list: the full results, by the same kinds of match: " .. Items())
+-- A name the client doesn't have right now: the index's (lower case) meanwhile, asked for, the dropdown drawn
+-- again when it comes (not "#9902").
+MOCK_ITEM_UNCACHED = { [9902] = true }
+Type(box, "zorb")
+local at
+for i, c in ipairs(St.sugg) do if c.item == 9902 then at = i end end
+check(at and Plain(rows[at].Name:GetText()) == "bolt of zorbweave" and W.Window.awaited[9902], "not loaded: its name from the index meanwhile, asked for: "
+	.. tostring(at and rows[at].Name:GetText()))
+MOCK_ITEM_UNCACHED = nil
+Fire("GET_ITEM_INFO_RECEIVED", 9902, true)
+Step()
+check(rows[at].Name:GetText() == "|cff1eff00Bolt of |r|cffffd200Zorb|r|cff1eff00weave|r", "it came: the dropdown shows it by its name: "
+	.. rows[at].Name:GetText())
 -- The same from the sorted keys (not the names come since the last sort).
 St.FRESH_MAX = 1
 St.Wake()

@@ -449,6 +449,66 @@ do
 	W.Window.View():Hide()
 end
 
+section("WhyPoor?: an idea's items (names coming late, how many a kill, the numbers, the chart)")
+do
+	local Wn = W.Window
+	local LATE = 90601
+	ITEMS[LATE] = { name = "Late Shard", quality = 2 }
+	MOCK_ITEM_UNCACHED = { [LATE] = true }
+	local idea = { key = "grind:1", kind = "grind", title = "Kill Things", sub = "sells {item:" .. LATE .. "} too", basis = "classic",
+		confidence = "medium", perHour = 600000, killsPerHour = 96, why = { "{item:" .. LATE .. "} sells steadily" }, how = {}, numbers = {},
+		warnings = {}, items = {
+			{ item = LATE, n = 76, each = 7211, source = "ah", per = 0.79, unit = "drop" },
+			{ item = 2589, n = 144, each = 10, source = "vendor", per = 1.5, unit = "drop" },
+		} }
+	Wn.Open("ideas")
+	local _, _, _, D = Wn.View()
+	local function Shown()
+		local texts = {}
+		for _, fs in ipairs(D.texts) do if fs:IsShown() then texts[#texts + 1] = Plain(fs:GetText()) end end
+		for _, b in ipairs(D.items) do if b:IsShown() then texts[#texts + 1] = Plain(b.Text:GetText()) end end
+		return table.concat(texts, "\n")
+	end
+	D.Begin()
+	D.Idea(idea)
+	D.End()
+	local all = Shown()
+	check(all:find("#" .. LATE .. " sells steadily", 1, true) and not all:find("{item:", 1, true), "a name the client doesn't have yet: #id for now, got " .. all)
+	check(all:find("~76 an hour · 79% a kill", 1, true) and all:find("Linen Cloth ~144 an hour · ~1.5 a kill", 1, true),
+		"each item: how many an hour, and a kill (a chance under one)")
+	-- The name comes: the window is drawn again with it.
+	MOCK_ITEM_UNCACHED = nil
+	Wn.state.due = false
+	Fire("GET_ITEM_INFO_RECEIVED", LATE, true)
+	check(Wn.state.due == true and not Wn.awaited[LATE], "its name came: drawn again on the next frame, no longer awaited")
+	D.Begin()
+	D.Idea(idea)
+	D.End()
+	all = Shown()
+	check(all:find("Late Shard sells steadily", 1, true) and all:find("Late Shard ~76 an hour", 1, true), "now by name, got " .. all)
+	Wn.state.due = false
+	Fire("GET_ITEM_INFO_RECEIVED", 2589, true)
+	check(Wn.state.due == false, "another item's name coming: nothing drawn")
+	-- Hover: the game's tooltip, then this idea's numbers.
+	local row
+	for _, b in ipairs(D.items) do if b:IsShown() and b.item == LATE then row = b end end
+	row._scripts.OnEnter(row)
+	local lines = table.concat(TOOLTIP.lines, "\n")
+	check(lines:find("In this idea", 1, true) and lines:find("79% a kill", 1, true) and lines:find("About 76 an hour, at 96 kills an hour", 1, true)
+		and lines:find("72s 11c each on your auction house, after the cut", 1, true) and lines:find("Brings about 54g 80s an hour", 1, true)
+		and lines:find("91% of this idea", 1, true) and lines:find("Click: its price chart", 1, true), "hover: where its share comes from, got " .. lines)
+	row._scripts.OnLeave(row)
+	-- Click: its price chart.
+	local opened
+	local realOpen = W.Chart.Open
+	W.Chart.Open = function(item) opened = item end
+	row._scripts.OnClick(row, "LeftButton")
+	W.Chart.Open = realOpen
+	check(opened == LATE, "click: the big price chart")
+	Wn.View():Hide()
+	ITEMS[LATE] = nil
+end
+
 section("WhyPoor?: the goal")
 do
 	local G = W.Goal

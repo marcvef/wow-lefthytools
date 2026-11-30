@@ -136,16 +136,54 @@ function Wn.IdeaMoney(idea)
 	return Wn.Stale(idea.oldest) and (GREY .. text .. "|r") or text
 end
 
-function Wn.ItemName(item)
+function Wn.ItemName(item, plain)
 	local ok, name, _, quality = pcall(C_Item.GetItemInfo, ("item:%d"):format(item))
 	if not (ok and type(name) == "string" and not LT.IsSecret(name)) then
-		if C_Item.RequestLoadItemDataByID then
-			pcall(C_Item.RequestLoadItemDataByID, item)
-		end
+		Wn.Await(item)
 		return "#" .. item
 	end
-	local hex = C_Item.GetItemQualityColor and select(4, C_Item.GetItemQualityColor(Num(quality) or 1))
+	local hex = not plain and C_Item.GetItemQualityColor and select(4, C_Item.GetItemQualityColor(Num(quality) or 1))
 	return type(hex) == "string" and ("|c" .. hex .. name .. "|r") or name
+end
+
+-- Names the client doesn't have yet: asked for, and the window drawn again when one comes (one draw on the next
+-- frame however many come). GET_ITEM_INFO_RECEIVED is listened to only while some are awaited.
+Wn.awaited, Wn.awaitCount, Wn.nameListeners = {}, 0, {}
+Wn.namer = CreateFrame("Frame")
+Wn.namer:SetScript("OnEvent", function(self, _, item)
+	if type(item) == "number" and not LT.IsSecret(item) and Wn.awaited[item] then
+		Wn.awaited[item], Wn.awaitCount = nil, Wn.awaitCount - 1
+		Wn.state.due = true
+		for i, fn in ipairs(Wn.nameListeners) do
+			LT.Guard("WhyPoor names " .. i, fn, item) -- (others that show names: Stocks' dropdown)
+		end
+		if Wn.awaitCount <= 0 then
+			Wn.awaitCount = 0
+			self:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+		end
+	end
+end)
+
+function Wn.Await(item)
+	if Wn.awaited[item] then
+		return
+	end
+	Wn.awaited[item], Wn.awaitCount = true, Wn.awaitCount + 1
+	if Wn.awaitCount == 1 then
+		Wn.namer:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+	end
+	if C_Item.RequestLoadItemDataByID then
+		pcall(C_Item.RequestLoadItemDataByID, item)
+	end
+end
+
+-- An idea's text with its items by name: "{item:1234}" (Methods.lua's X.ItemName for a name the client didn't
+-- have yet) becomes the name, or "#1234" until it comes.
+function Wn.Names(text)
+	if type(text) ~= "string" or not text:find("{item:", 1, true) then
+		return text
+	end
+	return (text:gsub("{item:(%d+)}", function(id) return Wn.ItemName(tonumber(id), true) end))
 end
 
 function Wn.ItemIcon(item)
@@ -280,7 +318,7 @@ function Wn.RowEnter(self)
 			GameTooltip:SetText(Wn.ItemName(e.item), 1, 1, 1)
 		end
 	else
-		GameTooltip:SetText(e.title or "", 1, 0.82, 0)
+		GameTooltip:SetText(Wn.Names(e.title) or "", 1, 0.82, 0)
 		if e.confidence then
 			GameTooltip:AddLine(L["Confidence: %s · rests on: %s"]:format(Wn.Confidence(e.confidence), Wn.Basis(e.basis, true)), 1, 1, 1, true)
 		end
@@ -365,12 +403,12 @@ function Wn.FillRow(row, e)
 		end
 	else
 		row.Icon:SetTexture(e.icon or Wn.ICONS[e.kind] or QUESTION)
-		row.Title:SetText(e.title or "")
+		row.Title:SetText(Wn.Names(e.title) or "")
 		row.Money:SetText(Wn.IdeaMoney(e))
 		local basis = Wn.Basis(e.basis)
 		local sub = e.sub and e.sub ~= "" and (basis ~= "" and (basis .. SEP .. e.sub) or e.sub) or basis
 		local sells = Wn.MARKET[e.kind] and Wn.SellShort(Wn.WillSell(Wn.SellItem(e)))
-		row.Sub:SetText(sells and (sells .. SEP .. sub) or sub)
+		row.Sub:SetText(Wn.Names(sells and (sells .. SEP .. sub) or sub))
 		local look = DOT_COLORS[e.confidence]
 		for i, dot in ipairs(row.Dots) do
 			dot:Show()
@@ -443,7 +481,7 @@ function D.Text(text, font, indent, gap)
 	fs:ClearAllPoints()
 	fs:SetPoint("TOPLEFT", 4 + (indent or 0), -D.y)
 	fs:SetWidth(D.width - 8 - (indent or 0))
-	fs:SetText(text)
+	fs:SetText(Wn.Names(text))
 	fs:Show()
 	D.y = D.y + math.max(12, fs:GetStringHeight() or 12) + 2
 	return fs
@@ -731,8 +769,11 @@ function D.Item(item, n, right, enter, data, perHour)
 		b:SetScript("OnLeave", Untip)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		b:SetScript("OnClick", function(self, button)
-			if self.item and W.ItemActions then
-				W.ItemActions.Click(self, self.item, button)
+			if self.item and W.ItemActions and W.ItemActions.Click(self, self.item, button) then
+				return
+			end
+			if self.item and button == "LeftButton" and W.Chart and W.Chart.Open then
+				W.Chart.Open(self.item) -- (its price chart)
 			end
 		end)
 		D.items[D.ni] = b
@@ -764,7 +805,7 @@ function D.Graph(item)
 	local list, value, unstable = P.History(item)
 	local get = P.Get and P.Get(item)
 	value = Num(value) or (type(get) == "table" and Num(get.value)) or nil
-	D.Head(L["Price on your auction house"])
+	D.Head(L["Price on your auction house: %s"]:format(Wn.ItemName(item, true)))
 	local now = time()
 	local points, res = {}, "day"
 	if Ch then
@@ -1077,7 +1118,11 @@ function D.Idea(idea)
 					local age = W.Age(it.age)
 					right = right .. " " .. (Wn.Stale(it.age) and ORANGE or GREY) .. age .. "|r"
 				end
-				D.Item(it.item, it.n, right, nil, nil, Num(idea.perHour) ~= nil)
+				local b = D.Item(it.item, it.n, right, D.IdeaItemEnter, { it = it, idea = idea }, Num(idea.perHour) ~= nil)
+				local per = Wn.PerText(it.per, it.unit)
+				if per then
+					b.Text:SetText(b.Text:GetText() .. GREY .. SEP .. per .. "|r")
+				end
 			end
 		end
 	end
@@ -1085,9 +1130,83 @@ function D.Idea(idea)
 		D.Graph(idea.star)
 	end
 	if type(idea.items) == "table" and idea.items[1] then
-		D.Text(GREY .. L["Right-click an item: copy its name, search the auction house, watch it."] .. "|r", "small", 4)
+		D.Text(GREY .. L["Hover an item for its numbers; click: its price chart; right-click: copy its name, search the auction house, watch it."] .. "|r", "small", 4)
 	end
 	D.Place(idea.place)
+end
+
+-- How many an item brings each time: "79% a kill" (one at most: a chance), "~1.4 a kill"; nil: not that kind.
+Wn.PER_UNIT = { drop = L["a kill"], pickpocket = L["a pocket"], fish = L["a catch"], herb = L["a node"], ore = L["a node"] }
+function Wn.PerText(per, unit)
+	per, unit = Num(per), Wn.PER_UNIT[unit]
+	if not (per and unit and per > 0) then
+		return nil
+	end
+	if per < 1 then
+		local pct = per * 100
+		return L["%s%% %s"]:format(pct >= 10 and tostring(math.floor(pct + 0.5)) or LT.Decimal(("%.1f"):format(pct)), unit)
+	end
+	return L["~%s %s"]:format(LT.Decimal(("%.1f"):format(per)), unit)
+end
+
+-- An idea's item: the game's tooltip, then where its share of the idea comes from: how many each time and an
+-- hour, its price (where from, how old, how many days), what a vendor pays, its money an hour and its share.
+function D.IdeaItemEnter(self)
+	local data = self.data
+	if not (self.item and type(data) == "table" and type(data.it) == "table") then
+		D.ItemEnter(self)
+		return
+	end
+	local it, idea = data.it, data.idea or {}
+	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+	if GameTooltip.SetHyperlink then
+		GameTooltip:SetHyperlink(("item:%d"):format(self.item))
+	end
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine(L["In this idea"], 1, 0.82, 0)
+	local per = Wn.PerText(it.per, it.unit)
+	if per then
+		GameTooltip:AddLine(per .. (idea.basis and (GREY .. " (" .. Wn.Basis(idea.basis) .. ")|r") or ""), 1, 1, 1)
+	end
+	local n = Num(it.n)
+	if n and Num(idea.perHour) then
+		local kills = Num(idea.killsPerHour)
+		local count = n >= 10 and tostring(math.floor(n + 0.5)) or LT.Decimal(("%.1f"):format(n))
+		GameTooltip:AddLine(kills and L["About %s an hour, at %d kills an hour"]:format(count, math.floor(kills + 0.5))
+			or L["About %s an hour"]:format(count), 1, 1, 1)
+	end
+	local P = W.Prices
+	local info = P and P.Get and P.Get(self.item)
+	if it.source == "ah" and Num(it.each) then
+		local parts = { L["%s each on your auction house, after the cut"]:format(Money(it.each)) }
+		if type(info) == "table" then
+			if Num(info.seen) then
+				parts[#parts + 1] = L["scanned %s"]:format(W.Age(info.seen))
+			end
+			if Num(info.days) then
+				parts[#parts + 1] = L["%d days of prices"]:format(info.days)
+			end
+			if info.unstable then
+				parts[#parts + 1] = L["jumps around"]
+			end
+		end
+		GameTooltip:AddLine(table.concat(parts, SEP), 1, 1, 1, true)
+	elseif Num(it.each) and it.each > 0 then
+		GameTooltip:AddLine(L["%s each from a vendor"]:format(Money(it.each)), 1, 1, 1)
+	else
+		GameTooltip:AddLine(ORANGE .. L["No price known: counted as nothing"] .. "|r", 1, 1, 1)
+	end
+	local vendor = P and P.Vendor and Num(P.Vendor(self.item))
+	if it.source == "ah" and vendor and vendor > 0 then
+		GameTooltip:AddLine(L["A vendor pays %s"]:format(Money(vendor)), 0.8, 0.8, 0.8)
+	end
+	local worth = n and Num(it.each) and n * it.each
+	if worth and worth > 0 and Num(idea.perHour) then
+		local share = idea.perHour > 0 and math.floor(worth / idea.perHour * 100 + 0.5) or nil
+		GameTooltip:AddLine(L["Brings about %s an hour"]:format(Money(worth)) .. (share and (GREY .. " (" .. L["%d%% of this idea"]:format(share) .. ")|r") or ""), 0.3, 1, 0.3)
+	end
+	GameTooltip:AddLine(L["Click: its price chart · Right-click: more"], 0.6, 0.6, 0.6)
+	GameTooltip:Show()
 end
 
 function D.Bag(e)

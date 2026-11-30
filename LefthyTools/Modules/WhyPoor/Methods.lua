@@ -252,7 +252,7 @@ function X.Older(a, b)
 end
 
 -- An item's name (the client's; asked for when it doesn't know it yet: the list is worked out again when
--- it comes), else "item 1234".
+-- it comes), else "{item:1234}", which the window shows by its name once the client has it (Wn.Names).
 function X.ItemName(id)
 	local name = C_Item and C_Item.GetItemInfo and Value(C_Item.GetItemInfo, ("item:%d"):format(id))
 	if type(name) == "string" then
@@ -265,7 +265,7 @@ function X.ItemName(id)
 			X.events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 		end
 	end
-	return L["item %d"]:format(id)
+	return ("{item:%d}"):format(id)
 end
 
 function X.MapName(map)
@@ -393,6 +393,7 @@ function X.Items(idea, parts, source, scale)
 		local info = part.v.info
 		idea.items[#idea.items + 1] = { item = part.v.item, n = part.per * (scale or 1), each = part.v.each,
 			source = part.v.source or source, age = part.v.source == "ah" and info and info.seen or nil,
+			per = part.per, unit = source, -- (how many a kill, a pocket, a node, a catch: the window says so)
 			vendor = part.v.vendor } -- (what a vendor pays: the part of an AH price that's sure anyway)
 	end
 end

@@ -614,11 +614,17 @@ function St.Refresh()
 	St.LayDrop()
 end
 
--- An item's name in its quality colour, the typed part (at, len bytes: lowercasing keeps them) marked.
+-- An item's name in its quality colour, the typed part (at, len bytes: lowercasing keeps them) marked. One the
+-- client doesn't have now: the index's (lower case, grey) while it's asked for (the dropdown drawn again when it
+-- comes: St.NameCame), else "#1234".
 function St.Marked(item, at, len)
 	local ok, plain, _, quality = pcall(C_Item.GetItemInfo, ("item:%d"):format(item))
 	if not (ok and type(plain) == "string" and not LT.IsSecret(plain)) then
-		return "#" .. item
+		if Wn.Await then
+			Wn.Await(item)
+		end
+		local low = St.lower[item]
+		return low and ("|cff999999" .. low .. "|r") or ("#" .. item)
 	end
 	local hex = C_Item.GetItemQualityColor and select(4, C_Item.GetItemQualityColor(type(quality) == "number" and quality or 1))
 	local c = type(hex) == "string" and ("|c" .. hex) or "|cffffffff"
@@ -631,6 +637,22 @@ end
 ---------------------------------------------------------------------------
 -- The dropdown
 ---------------------------------------------------------------------------
+
+-- A name came (Window.lua's Wn.namer): the dropdown drawn again on the next frame (once however many came).
+function St.NameCame()
+	if St.drop and St.drop:IsShown() and not St.nameDue then
+		St.nameDue = true
+		C_Timer.After(0, function()
+			St.nameDue = false
+			if St.drop and St.drop:IsShown() then
+				St.LayDrop()
+			end
+		end)
+	end
+end
+if Wn.nameListeners then
+	Wn.nameListeners[#Wn.nameListeners + 1] = St.NameCame
+end
 
 -- A small "+" / "-" button on a result (the dropdown's rows, the search results): adds the row's item to the watch
 -- list, or removes it when it's watched already (St.SetPlus). Its own click (the row's click, the item's details,
