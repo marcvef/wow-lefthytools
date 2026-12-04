@@ -120,11 +120,12 @@ addon, which is now part of LefthyTools. How it works inside (for developers): s
 ## Misc Tweaks
 
 Small annoyances fixed. Each tweak has its own checkbox under **Options → AddOns →
-LefthyTools → Misc Tweaks**, and all but Retail unit frames are on by default.
+LefthyTools → Misc Tweaks**, and all but Retail unit frames and Hide the experience bar are on by default.
 
 | Tweak | What it does | Command |
 |---|---|---|
 | Always show health & power values | Health and power bars show `current / max` all the time, not only on mouseover. This applies to every unit frame (player, target, focus, pet, party). It's the same as Blizzard's Options → Interface → Status Text set to Numeric. Switching it off restores your previous Status Text setting. | `/lefthy tweaks statustext on\|off` |
+| Hide the experience bar (off by default) | Keeps the experience and reputation bars hidden all the time, also while you play. | `/lefthy tweaks xpbar on\|off` |
 | Retail unit frames (off by default) | Since its latest patch Forever draws the player, target, focus, party and pet frames in a classic style. This brings back retail's: their art, bars and layout (the game still has them). Bars that Forever moves in combat follow when it ends. Switching it off takes a /reload. | `/lefthy tweaks retailframes on\|off` |
 | Colour combo points by count | The combo points on Forever's personal resource display change colour with their number: green with one, through yellow and orange, to red at full. Off: Blizzard's red. | `/lefthy tweaks combocolors on\|off` |
 | Combo points on your target | Small dots in the middle of your target's health bar, one for each combo point you can have: lit ones in the colour of your points, the rest dark, each on a dark ring so it reads on a red bar. They take no room of their own, so nothing else on the nameplate moves. A slider sets their size; **Try it** (`/lefthy tweaks combopos`) shows them on a stand-in nameplate, counting up, no mob needed. | `/lefthy tweaks combo on\|off` |

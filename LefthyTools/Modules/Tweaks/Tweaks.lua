@@ -3,7 +3,7 @@ local LT = ns.LT
 local L = ns.L
 
 -- Misc Tweaks: small annoyances fixed, each switchable on its own. Tweaks default to on (chosen
--- while the Forever beta still dropped SavedVariables on restart), except retail unit frames
+-- while the Forever beta still dropped SavedVariables on restart), except retail unit frames and the hidden experience bar
 -- (friends may like Forever's look). This file holds the module, the tweaks' list and switching,
 -- the settings page and /lefthy tweaks, plus a few small tweaks; the bigger ones have files of
 -- their own (the TWEAKS list below says which).
@@ -32,6 +32,7 @@ local M = LT:NewModule("tweaks", {
 		comboColors = true,
 		aggroNameplate = true, -- Aggro.lua: in a group, who an enemy is on, on its nameplate
 		retailFrames = false,  -- RetailFrames.lua: retail's unit frames instead of Forever's classic ones (off: Forever's own look)
+		hideXpBar = false,     -- XpBar.lua: the experience / reputation bars hidden all the time (off by default)
 		foreverQuests = true,
 		questMap = true,       -- QuestMap.lua
 		questMapContinent = "both", -- "off" | "icons" | "areas" | "both"
@@ -263,6 +264,8 @@ local TWEAKS = {
 		apply = function(on) ns.ApplyAggro(on) end }, -- Aggro.lua
 	{ key = "retailFrames", command = "retailframes", label = "Retail unit frames",
 		apply = function(on) ns.ApplyRetailFrames(on) end }, -- RetailFrames.lua
+	{ key = "hideXpBar", command = "xpbar", label = "Hide the experience bar",
+		apply = function(on) ns.ApplyHideXpBar(on) end }, -- XpBar.lua
 	{ key = "foreverQuests", command = "newquests", label = "Mark quests that are new in WoW: Forever",
 		apply = function(on) ns.ApplyForeverQuests(on) end }, -- ForeverQuests.lua
 	{ key = "questMap", command = "questmap", label = "Quests on continent and world maps",
@@ -433,6 +436,8 @@ function M:BuildOptions(o)
 		L["Show current / max on the health and power bars all the time instead of only on mouseover. Applies to every unit frame (player, target, focus, pet, party), like Blizzard's Options > Interface > Status Text set to Numeric."])
 	o:Checkbox("retailFrames", L["Retail unit frames"],
 		L["Since its latest patch Forever draws the player, target, focus, party and pet frames in a classic style. This brings back retail's: its art, bars and layout (the game still has them). Bars that move in combat follow when it ends. Switching it off takes a /reload."])
+	o:Checkbox("hideXpBar", L["Hide the experience bar"],
+		L["Keeps the experience and reputation bars hidden all the time, also while you play. Off by default. Mirage's fading of them only hides them when you're idle."])
 	o:Checkbox("comboColors", L["Colour combo points by count"],
 		L["Blizzard's combo points on the personal resource display (and the dots on your target's nameplate): green with one point, through yellow and orange, to red at full points. Off: retail's red."])
 	o:Checkbox("comboNameplate", L["Combo points on your target's nameplate"],
@@ -565,7 +570,7 @@ function M:OnSlashCommand(msg)
 		end
 		self:Print("/lefthy tweaks - open settings")
 		self:Print("/lefthy tweaks status - list tweaks")
-		self:Print("/lefthy tweaks statustext | bags | bagsort | padbags | mousebags | lootrolls | quests | newquests | combo | combocolors | aggro | retailframes | questmap | afk | levelup | flights | flightpoints [on|off] - switch a tweak")
+		self:Print("/lefthy tweaks statustext | bags | bagsort | padbags | mousebags | lootrolls | quests | newquests | combo | combocolors | aggro | retailframes | xpbar | questmap | afk | levelup | flights | flightpoints [on|off] - switch a tweak")
 		self:Print("/levelup (or /lefthy tweaks levelup test) - show the level-up window for your current level")
 		self:Print("/lefthy tweaks resetbags - move all bags back to Blizzard's spot")
 		self:Print("/lefthy tweaks resetloot - move the loot roll window back to Blizzard's spot")

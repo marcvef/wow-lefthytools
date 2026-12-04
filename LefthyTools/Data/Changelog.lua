@@ -716,5 +716,8 @@ ns.CHANGELOG = {
 	{ id = 236, module = "chronicle",
 		en = { "Stupid deaths", "Chronicle notes when you kill yourself: a fall, lava, slime, fire, drowning, fatigue, your own spell or Shadow Word: Death, dying AFK. /chronicle dumb shows this week's ranking among you and your friends (dumb last, dumb share), and the weekly recap names the stupidest." },
 		de = { "Dumme Tode", "Chronicle merkt sich, wenn du dich selbst umbringst: Sturz, Lava, Schleim, Feuer, Ertrinken, Erschöpfung, dein eigener Zauber oder Schattenwort: Tod, Tod beim AFK-Sein. /chronicle dumb zeigt die Wochenrangliste unter dir und deinen Freunden (dumb last, dumb share), und der Wochenrückblick nennt die dümmsten." } },
+	{ id = 237, module = "tweaks",
+		en = { "Hide the experience bar", "New option in Misc Tweaks (off by default): keeps the experience and reputation bars hidden all the time, also while you play. /lefthy tweaks xpbar on|off." },
+		de = { "Erfahrungsleiste ausblenden", "Neue Option in Misc Tweaks (standardmäßig aus): hält die Erfahrungs- und Rufleisten dauerhaft ausgeblendet, auch während du spielst. /lefthy tweaks xpbar on|off." } },
 	-- New entries go here, at the end.
 }

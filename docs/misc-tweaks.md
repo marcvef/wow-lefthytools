@@ -7,9 +7,9 @@ are open, "1:05", a unit's nameplate and its health bar) and the list of indepen
 (`TWEAKS`), each with a setting, a slash command word and an `apply(on)` function, which calls
 the tweak's file (`ns.ApplyMovableBags`, ...). `Reconcile()` compares what's wanted (module enabled
 and the tweak's setting on) with what's active, and runs on the next frame via `C_Timer.After(0)`.
-All tweaks default to on, except `retailFrames`. The other files, in load order: `Bags.lua`
+All tweaks default to on, except `retailFrames` and `hideXpBar`. The other files, in load order: `Bags.lua`
 (`movableBags`, `gamepadBagSort`), `GamepadBags.lua` (`gamepadBags`), `QuestAnnounce.lua`, `ComboPoints.lua`, `Aggro.lua`,
-`RetailFrames.lua`, `ForeverQuests.lua`, `AFK.lua`, `FlightTime.lua` and `Flight.lua`, `LevelUp.lua` and
+`RetailFrames.lua`, `XpBar.lua`, `ForeverQuests.lua`, `AFK.lua`, `FlightTime.lua` and `Flight.lua`, `LevelUp.lua` and
 `LevelUpWindow.lua`, `QuestMap.lua`, `FlightPoints.lua`.
 
 ## statusText: always show health and power values
@@ -21,6 +21,10 @@ player, target, pet, party and focus bars use `cvar = "statusText"`. The previou
 stored in `savedStatusText` and restored when switched off. **Don't use `bar:SetForceShow()` or
 write fields on Blizzard bars:** health is secret in Forever, and a tainted field read makes
 Blizzard's secret comparisons in `UpdateTextStringWithValues` error.
+
+## hideXpBar (XpBar.lua)
+
+Keeps `StatusTrackingBarManager` (the experience / reputation bars) hidden all the time; off by default. Its alpha is held at 0: a `hooksecurefunc` post-hook on `SetAlpha` puts 0 back when Blizzard or Mirage's `xpbars` fade sets another value while the tweak is on. No `Hide()` (Blizzard shows and lays the manager out itself), nothing written on Blizzard's frame. Switched off, the alpha goes back to 1 and Mirage's fading takes over again if on.
 
 ## movableBags (Bags.lua)
 

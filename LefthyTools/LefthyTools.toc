@@ -46,6 +46,7 @@ Modules\Tweaks\QuestAnnounce.lua
 Modules\Tweaks\ComboPoints.lua
 Modules\Tweaks\Aggro.lua
 Modules\Tweaks\RetailFrames.lua
+Modules\Tweaks\XpBar.lua
 Modules\Tweaks\ForeverQuests.lua
 Modules\Tweaks\AFK.lua
 Modules\Tweaks\FlightTime.lua

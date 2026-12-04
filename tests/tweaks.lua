@@ -536,6 +536,23 @@ do
 	Advance(0.05)
 end
 
+section("Misc Tweaks: hide the experience bar")
+do
+	local bar = StatusTrackingBarManager
+	check(TDB.hideXpBar == false and T("hideXpBar"), "off by default, with a checkbox")
+	bar:SetAlpha(1)
+	Advance(0.05)
+	check(bar._alpha == 1, "off: the bars are left alone")
+	lefthy("tweaks xpbar on"); Advance(0.05)
+	check(TDB.hideXpBar == true and bar._alpha == 0, "/lefthy tweaks xpbar on: hidden")
+	bar:SetAlpha(1)
+	check(bar._alpha == 0, "Blizzard or Mirage setting another alpha is put back to 0")
+	lefthy("tweaks xpbar off"); Advance(0.05)
+	check(TDB.hideXpBar == false and bar._alpha == 1, "off: shown again")
+	bar:SetAlpha(0.5)
+	check(bar._alpha == 0.5, "off: no longer held")
+end
+
 section("Misc Tweaks: retail unit frames")
 do
 	check(TDB.retailFrames == false and T("retailFrames"), "off by default (friends keep Forever's look), with a checkbox")

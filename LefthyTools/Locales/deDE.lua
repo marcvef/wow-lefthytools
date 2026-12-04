@@ -184,6 +184,9 @@ L["Blizzard shows only the area of your selected quest. All quests: the areas of
 	"Blizzard zeigt nur das Gebiet deiner ausgewählten Quest. Alle Quests: die Gebiete aller Quests in der Zone, wie bei Questie."
 L["Selected quest"] = "Ausgewählte Quest"
 L["All quests"] = "Alle Quests"
+L["Hide the experience bar"] = "Erfahrungsleiste ausblenden"
+L["Keeps the experience and reputation bars hidden all the time, also while you play. Off by default. Mirage's fading of them only hides them when you're idle."] =
+	"Hält die Erfahrungs- und Rufleisten dauerhaft ausgeblendet, auch während du spielst. Standardmäßig aus. Das Ausblenden durch Mirage versteckt sie nur, wenn du untätig bist."
 L["Retail unit frames"] = "Einheitenfenster wie in Retail"
 L["Since its latest patch Forever draws the player, target, focus, party and pet frames in a classic style. This brings back retail's: its art, bars and layout (the game still has them). Bars that move in combat follow when it ends. Switching it off takes a /reload."] =
 	"Seit dem letzten Patch zeichnet Forever die Fenster für Spieler, Ziel, Fokus, Gruppe und Pet im Classic-Stil. Das holt die aus Retail zurück: Grafik, Leisten und Anordnung (das Spiel hat sie noch). Leisten, die sich im Kampf verschieben, rücken danach zurecht. Zum Ausschalten ist ein /reload nötig."
