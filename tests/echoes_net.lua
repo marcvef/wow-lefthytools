@@ -74,7 +74,8 @@ end
 
 -- A client starts (the game with LefthyTools on the release): p is who plays. opts: friends (people
 -- on their Battle.net friend list; online if running, or if fake), version (their LefthyTools), saved
--- (saved variables), without (a file left out: an older build), collect / relay (Echoes' settings).
+-- (saved variables), without (a file left out: an older build), sources (name -> a file's text as an
+-- older build has it), collect / relay (Echoes' settings).
 local function Start(p, opts)
 	opts = opts or {}
 	local env = setmetatable({}, BASE_META)
@@ -114,7 +115,8 @@ local function Start(p, opts)
 	local ns = {}
 	for _, file in ipairs(SOURCES) do
 		if not (opts.without and file.name == opts.without) then
-			assert(load(file.src, "@Interface/AddOns/LefthyTools/" .. file.name, "t", env))("LefthyTools", ns)
+			local src = opts.sources and opts.sources[file.name] or file.src -- (sources: a file as an older build has it)
+			assert(load(src, "@Interface/AddOns/LefthyTools/" .. file.name, "t", env))("LefthyTools", ns)
 		end
 	end
 	ns.LT.LAUNCH_DAY = nil -- (the build's real launch day would drop the tests' made-up times: none unless a test sets it)
@@ -596,8 +598,8 @@ do
 	Say(me, ANNA, "V2;" .. NEW)
 	Pass(me, 1.5)
 	local eh = Sent(me, ANNA, mark, "B2;eh;")
-	check(#eh == 1 and eh[1] == ("B2;eh;%s;%s;1;255;rs"):format(CEDRIC.acct, CEDRIC.store),
-		"her build reads B: my hello (relay on, collect off, sharing; it asks for hers), got " .. tostring(eh[1]))
+	check(#eh == 1 and eh[1] == ("B2;eh;%s;%s;1;255;rsw"):format(CEDRIC.acct, CEDRIC.store),
+		"her build reads B: my hello (relay on, collect off, sharing, reads ew; it asks for hers), got " .. tostring(eh[1]))
 	check(#Sent(me, ANNA, mark, "B2;") == 1, "... and nothing else before hers")
 
 	mark = Mark(me)
@@ -609,7 +611,7 @@ do
 	check(#Sent(me, ANNA, mark, "B2;es;") == 0, "no pages of mine yet: nothing offered")
 	Hello(me, ANNA, "cs")
 	local back = Sent(me, ANNA, mark, "B2;eh;")
-	check(#back == 1 and back[1]:sub(-4) == ";rsa", "her hello (she restarted): answered once, as an answer, got " .. tostring(back[1]))
+	check(#back == 1 and back[1]:sub(-5) == ";rswa", "her hello (she restarted): answered once, as an answer, got " .. tostring(back[1]))
 
 	-- Finn runs an older LefthyTools: he never gets B, also when he says hello again and again.
 	mark = Mark(me)
@@ -950,14 +952,14 @@ do
 	Say(me, ANNA, "B2;es;" .. ANNA.key .. ":10")
 	Pass(me, 5)
 	check(E.Store.InboxFull() and #Sent(me, ANNA, mark, "B2;eq;") == 0, "the inbox at 8 MB: nothing more asked")
-	check(Flags(ANNA) == "crsa" and Flags(BOB) == "crsa", "friends hear it once: collecting, no e (an answer: none back), got " .. Flags(ANNA))
+	check(Flags(ANNA) == "crswa" and Flags(BOB) == "crswa", "friends hear it once: collecting, no e (an answer: none back), got " .. Flags(ANNA))
 	Pass(me, 70)
-	check(Flags(ANNA) == "crsa" and #Sent(me, ANNA, mark, "B2;eq;") == 0, "still full a minute later: no more hellos, nothing asked")
+	check(Flags(ANNA) == "crswa" and #Sent(me, ANNA, mark, "B2;eq;") == 0, "still full a minute later: no more hellos, nothing asked")
 	E.data.inbox[BOB.key] = nil
 	Touched(me)
 	Pass(me, 5)
 	check(#Sent(me, ANNA, mark, "B2;eq;") == 1, "below it again: asked")
-	check(Flags(ANNA) == "crsa cersa" and Flags(BOB) == "crsa cersa", "and friends hear e again, once, got " .. Flags(ANNA))
+	check(Flags(ANNA) == "crswa cerswa" and Flags(BOB) == "crswa cerswa", "and friends hear e again, once, got " .. Flags(ANNA))
 	Say(me, ANNA, ("B2;en;%s;%s;10"):format(ANNA.acct, ANNA.store))
 	Hello(me, ANNA, "s") -- (she restarts: what she offered is gone)
 	Say(me, BOB, ("B2;en;%s;%s;2"):format(ANNA.acct, ANNA.store))
@@ -1143,7 +1145,7 @@ do
 	check(#Sent(me, ANNA, mark, "B2;") == 1 and not next(D.peers), "while off: nothing heard, nothing sent")
 	LT:SetModuleEnabled("echoes", true)
 	Pass(me, 2)
-	check(#Sent(me, ANNA, mark, "B2;eh;") == 2 and Sent(me, ANNA, mark, "B2;eh;")[2]:sub(-3) == ";rs", "on again: my hello to friends known")
+	check(#Sent(me, ANNA, mark, "B2;eh;") == 2 and Sent(me, ANNA, mark, "B2;eh;")[2]:sub(-4) == ";rsw", "on again: my hello to friends known")
 	Hello(me, ANNA, "sa")
 	check(D.peers[ANNA.id] and D.peers[ANNA.id].verified, "... and theirs")
 	-- Switched off in a fight: nothing of Echoes' goes in one, my "I'm out" too waits for its end.
@@ -1170,7 +1172,7 @@ do
 	me.env.LeaveCombat()
 	Pass(me, 3)
 	said = Sent(me, ANNA, mark, "B2;eh;")
-	check(#said == 1 and said[1]:sub(-3) == ";rs", "off and on again in a fight: only my hello that I'm back, got " .. table.concat(said, " "))
+	check(#said == 1 and said[1]:sub(-4) == ";rsw", "off and on again in a fight: only my hello that I'm back, got " .. table.concat(said, " "))
 	Hello(me, ANNA, "sa")
 	LT:SetModuleEnabled("beacon", false)
 	check(not next(D.peers) and #D.active == 0, "Beacon off: Echoes forgets everyone too")
@@ -4163,4 +4165,190 @@ do
 	frame:Hide()
 	c.D.Stores = realStores
 	Stop(c)
+end
+
+---------------------------------------------------------------------------
+-- What the website holds: a PC that uploads gets a receipt from the website's server; its client
+-- tells friends whose build reads it (ew) the part they have pages of, and they drop their copies
+---------------------------------------------------------------------------
+
+-- The items of an ew (or es) as they go: sorted, joined by "/".
+local function Items(list)
+	table.sort(list)
+	return table.concat(list, "/")
+end
+
+section("Echoes' delivery: what the website holds, told to friends (ew)")
+do
+	-- Cedric's PC uploads: his receipt lists what the site holds. Anna's build reads ew (w in her
+	-- hello): she hears the part of it she has pages of, her own and Bob's she relays; nothing of
+	-- Dora's (she holds none). Bob's hello has no w (a build before ew): nothing for him; Finn (no
+	-- Delivery) gets no B at all.
+	local c = Start(CEDRIC, { friends = { ANNA, BOB, DORA, FINN }, fake = true })
+	c.env.LefthyToolsEchoesReceipt = { v = 1, at = c.env.GetServerTime(), done = { [ANNA.key] = "100-103,200", [BOB.key] = "2-9",
+		[DORA.key] = "1-5" } }
+	Pass(c, 3)
+	local receipt = c.E.Store.SiteReceipt()
+	check(receipt[ANNA.key] == "100-103,200" and receipt[DORA.key] == "1-5", "(the receipt read: not collecting)")
+	local mark = Mark(c)
+	Meet(c, ANNA, NEW)
+	Say(c, ANNA, ("B2;eh;%s;%s;1;255;rsw"):format(ANNA.acct, ANNA.store))
+	Say(c, ANNA, "B2;es;" .. ANNA.key .. ":100-110/" .. BOB.key .. ":1-3")
+	Meet(c, BOB, NEW)
+	Say(c, BOB, ("B2;eh;%s;%s;1;255;rs"):format(BOB.acct, BOB.store))
+	Say(c, BOB, "B2;es;" .. BOB.key .. ":1-9/" .. ANNA.key .. ":100-103")
+	Meet(c, FINN, OLD)
+	Pass(c, 3)
+	local ew = Sent(c, ANNA, mark, "B2;ew;")
+	check(#ew == 1 and ew[1] == "B2;ew;" .. Items({ ANNA.key .. ":100-103", BOB.key .. ":2-3" }),
+		"Anna hears what the site holds of what she has: her 100-103, Bob's 2-3; nothing of Dora's, got " .. tostring(ew[1]))
+	check(#Sent(c, BOB, mark, "B2;ew;") == 0 and #Sent(c, FINN, mark, "B2;") == 0, "Bob (no w: a build before ew) gets none, Finn no B at all")
+	-- She offers more: only the new part, after a minute at the earliest.
+	mark = Mark(c)
+	Say(c, ANNA, "B2;es;" .. ANNA.key .. ":200")
+	Pass(c, 20)
+	check(#Sent(c, ANNA, mark, "B2;ew;") == 0, "not again within a minute")
+	Pass(c, 45)
+	ew = Sent(c, ANNA, mark, "B2;ew;")
+	check(#ew == 1 and ew[1] == "B2;ew;" .. ANNA.key .. ":200", "then only what's new: 200, got " .. tostring(ew[1]))
+	Pass(c, 65)
+	check(#Sent(c, ANNA, mark, "B2;ew;") == 1, "nothing changed: nothing more")
+	-- She restarts: everything again, once her holdings come.
+	mark = Mark(c)
+	Hello(c, ANNA, "rsw")
+	check(#Sent(c, ANNA, mark, "B2;ew;") == 0, "(her holdings not here yet: nothing)")
+	Say(c, ANNA, "B2;es;" .. ANNA.key .. ":100-110,200/" .. BOB.key .. ":1-3")
+	Pass(c, 2)
+	ew = Sent(c, ANNA, mark, "B2;ew;")
+	check(#ew == 1 and ew[1] == "B2;ew;" .. Items({ ANNA.key .. ":100-103,200", BOB.key .. ":2-3" }), "she restarted: all of it again, got "
+		.. tostring(ew[1]))
+	-- Neither relaying nor collecting, nobody sends me holdings: a friend hears what the site holds of
+	-- their own store.
+	c.E.module.db.relay = false
+	mark = Mark(c)
+	Meet(c, DORA, NEW)
+	Hello(c, DORA, "sw")
+	Pass(c, 2)
+	ew = Sent(c, DORA, mark, "B2;ew;")
+	check(#ew == 1 and ew[1] == "B2;ew;" .. DORA.key .. ":1-5", "not relaying: Dora hears all of her own store's, got " .. tostring(ew[1]))
+	-- A long list of ranges goes in pieces, every message within 255 bytes.
+	local parts = {}
+	for i = 1, 100 do parts[i] = tostring(10000 + i * 3) end
+	c.env.LefthyToolsEchoesReceipt = { v = 1, at = c.env.GetServerTime(), done = { [DORA.key] = table.concat(parts, ",") } }
+	c = Reload(c)
+	c.E.module.db.relay = false
+	c.env.LefthyToolsEchoesReceipt = { v = 1, at = c.env.GetServerTime(), done = { [DORA.key] = table.concat(parts, ",") } }
+	c.alive = {}
+	Pass(c, 3)
+	mark = Mark(c)
+	Meet(c, DORA, NEW)
+	Hello(c, DORA, "sw")
+	Pass(c, 3)
+	ew = Sent(c, DORA, mark, "B2;ew;")
+	local all, fits = {}, true
+	for _, m in ipairs(ew) do
+		fits = fits and #m <= 255
+		all[#all + 1] = m:match(":(.*)$")
+	end
+	check(#ew >= 2 and fits and table.concat(all, ",") == table.concat(parts, ","), "100 ranges: " .. #ew .. " messages, each within 255 bytes")
+	Stop(c)
+end
+
+section("Echoes' delivery: what a friend's receipt says the website holds (ew), and an older build")
+do
+	-- Dora relays (no uploader on her PC). Anna's receipt says the site holds Dora's 101-103 and Bob's
+	-- 1-2: Dora drops her relayed 1-2 and her own 101, which went out from her disk; 102 (it never went
+	-- out) and 103 (only early) stay: the site's pages with those numbers would be others. Of an account
+	-- that isn't her friend's: nothing. And what the site holds isn't relayed again.
+	local c = Start(DORA, { friends = { ANNA, BOB }, fake = true })
+	local E = c.E
+	local own = DORA.acct .. "." .. E.data.store
+	for n = 101, 103 do MyPage(c, n, 300) end
+	E.data.mine[101].o, E.data.mine[102].o, E.data.mine[103].o = 1, 0, 2
+	for n = 1, 3 do
+		local pg = TheirPage(c, n, 300, 50 + n)
+		E.Store.Put(BOB.acct, BOB.store, n, { t = pg.t, h = pg.h, m = "z", z = pg.z }, "carry")
+		pg = TheirPage(c, n, 300, 60 + n)
+		E.Store.Put(EVE.acct, EVE.store, n, { t = pg.t, h = pg.h, m = "z", z = pg.z }, "carry")
+	end
+	local random = c.D.Random
+	c.D.Random = function(low) return low end
+	MeetAll(c, { ANNA }, "rsw")
+	MeetAll(c, { BOB }, "rsw")
+	Say(c, ANNA, "B2;ew;" .. Items({ own .. ":101-103", BOB.key .. ":1-2", EVE.key .. ":1-3" }))
+	Pass(c, 2)
+	check(Keys(E.data.mine) == "102,103", "her own: 101 goes (it went out from her disk); 102 (never went out) and 103 (only early) stay, got "
+		.. Keys(E.data.mine))
+	check(Numbers(E.data.carry[BOB.key]) == "3" and Numbers(E.data.carry[EVE.key]) == "1,2,3", "relayed: Bob's 1-2 go; Eve's stay (not a"
+		.. " friend's account)")
+	check(E.Store.Site(BOB.acct, BOB.store) == "1-2" and E.Store.Site(EVE.acct, EVE.store) == "", "kept as what the site holds (Bob's only)")
+	-- Bob offers 1-4: she asks for 4 only (3 she has; 1-2 are on the website).
+	local mark = Mark(c)
+	Say(c, BOB, "B2;es;" .. BOB.key .. ":1-4")
+	Pass(c, 3)
+	local asked = Sent(c, BOB, mark, "B2;eq;")
+	check(#asked == 1 and asked[1]:find(";4;0$"), "a relay doesn't ask for what the site holds: 4, got " .. tostring(asked[1]))
+	-- An ew that isn't one (a bad item): nothing.
+	Say(c, ANNA, "B2;ew;" .. BOB.key .. ":x")
+	Say(c, ANNA, "B2;ew;" .. own .. ":102;1")
+	Pass(c, 2)
+	check(Keys(E.data.mine) == "102,103", "broken ones: nothing")
+	c.D.Random = random
+	Stop(c)
+
+	-- An older build (its Delivery reads no ew, says no w): the same message changes nothing there,
+	-- and breaks nothing.
+	local name, old
+	for _, file in ipairs(SOURCES) do
+		if file.name:find("Echoes/Delivery%.lua$") then
+			name = file.name
+			local n1, n2
+			old, n1 = file.src:gsub(' or word == "ew" then', " then", 1)
+			old, n2 = old:gsub('%.%. "sw" %.%.', '.. "s" ..', 1)
+			check(n1 == 1 and n2 == 1, "(an older build's Delivery.lua: the ew reading and the w taken out)")
+		end
+	end
+	c = Start(DORA, { friends = { ANNA, BOB }, fake = true, sources = { [name] = old } })
+	E = c.E
+	own = DORA.acct .. "." .. E.data.store
+	MyPage(c, 101, 300)
+	E.data.mine[101].o = 1
+	local pg = TheirPage(c, 1, 300, 51)
+	E.Store.Put(BOB.acct, BOB.store, 1, { t = pg.t, h = pg.h, m = "z", z = pg.z }, "carry")
+	mark = Mark(c)
+	MeetAll(c, { ANNA }, "rsw")
+	local eh = Sent(c, ANNA, mark, "B2;eh;")
+	check(eh[1] and eh[1]:sub(-3) == ";rs", "(her hello says no w, got " .. tostring(eh[1]) .. ")")
+	Say(c, ANNA, "B2;ew;" .. Items({ own .. ":101", BOB.key .. ":1" }))
+	Pass(c, 2)
+	check(E.data.mine[101] and E.data.carry[BOB.key] and E.data.carry[BOB.key][1], "an older build ignores ew: nothing dropped")
+	Stop(c) -- (no errors: Stop checks)
+end
+
+section("Echoes' delivery: what the website holds, end to end (an uploader, an author, a relay)")
+do
+	-- Anna records; Bob relays her pages. Cedric's PC uploads (the website's server's receipt says the
+	-- site holds Anna's pages 1-2). Online with them, he tells both: Anna drops her 1-2 (they went out
+	-- to Bob from her disk), Bob drops his copies; page 3 (not on the site) stays with both.
+	local people = { ANNA, BOB, CEDRIC }
+	local bob = Start(BOB, { friends = FriendsOf(BOB, people) })
+	local anna = Start(ANNA, { friends = FriendsOf(ANNA, people) })
+	Run(5)
+	for _, seed in ipairs({ "a", "b", "c" }) do
+		Fill(anna, seed)
+		Run(1)
+	end
+	anna = Reload(anna)
+	local key = ANNA.acct .. "." .. anna.E.data.store
+	check(Run(300, function() return Numbers(bob.E.data.carry[key]) == "1,2,3" end), "Bob carries Anna's 1-3, got " .. Numbers(bob.E.data.carry[key]))
+	check(anna.E.data.mine[1].o == 1 and anna.E.data.mine[2].o == 1, "(her 1-2 went out from her disk)")
+	local cedric = Start(CEDRIC, { friends = FriendsOf(CEDRIC, people) })
+	cedric.env.LefthyToolsEchoesReceipt = { v = 1, at = cedric.env.GetServerTime(), done = { [key] = "1-2" } }
+	check(Run(180, function() return Numbers(bob.E.data.carry[key]) == "3" and Numbers(anna.E.data.mine) == "3" end),
+		"Anna drops her 1-2, Bob his copies; 3 stays with both, got " .. Numbers(anna.E.data.mine) .. " and " .. Numbers(bob.E.data.carry[key]))
+	check(not cedric.E.data.carry[key] or not (cedric.E.data.carry[key][1] or cedric.E.data.carry[key][2]),
+		"Cedric (relaying) never fetched what the site holds")
+	Stop(cedric)
+	Stop(anna)
+	Stop(bob)
 end

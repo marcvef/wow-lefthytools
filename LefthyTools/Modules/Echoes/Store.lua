@@ -31,6 +31,14 @@ local M = E.module
 --            (heard: a friend offered pages of it, its collector told it, or pages of it are here):
 --            summaries passed on from friend to friend would keep every entry forever, and a broken
 --            or hostile friend could fill all 200 places for good
+--   site     what the website holds (memory only, this session): the receipt's done (every client
+--            reads it, collecting or not: a PC that uploads gets one from the website's server), and
+--            what friends tell of theirs (Delivery's ew). Not collecting, it drops relayed pages it
+--            covers, and my own that went out from my disk or that were on my disk before the
+--            receipt was written (d: since when a page of mine is on disk; the server read those
+--            from my upload). Never one that never went out otherwise or went only early: the site's
+--            page with that number is another one (a WTF folder copied or restored), and my next
+--            upload brings mine too. Relays don't take what it covers
 --
 -- For /lefthy echoes, noted as pages come and go (one comparison each): safeTo, the newest page of
 -- mine that went because a collector holds it (my pages keep when they ended, e); latest, the newest
@@ -53,7 +61,8 @@ local AHEAD = 86400                           -- a page may start at most a day 
 local MAX_N = 999999999                       -- page numbers are 1 to this
 local SEEN_AHEAD = 10000                      -- my numbers friends tell beyond this above my last page: not believed
 local SAFE_AGE = 60 * 86400                   -- what collectors hold of a store goes after 60 days unmentioned
-local RECEIPT = "LefthyTools_EchoesReceipt"   -- the exporter's load-on-demand addon, on the collector's PC
+local RECEIPT = "LefthyTools_EchoesReceipt"   -- the receipt's load-on-demand addon (the exporter's, or the uploader's from the website's server)
+local SITE_KEYS, SITE_RANGES = 200, 300       -- what friends say the website holds: stores kept at most, and intervals each
 local NAMES_MAX = 200                         -- friends' names kept (E.data.names)
 local SHOWN, SHOWN_AGE = 10, 30 * 86400       -- the status: friends' stores shown at most, and none whose newest page is older
 
@@ -691,7 +700,7 @@ local function Move(n)
 	end
 	data.mine[n], data.mine[new] = nil, page
 	data.top = new
-	page.s, page.o = data.session, 0
+	page.s, page.o, page.d = data.session, 0, nil -- (d: on disk under its new number only from the next session on)
 	if page.q then
 		local text = Renumbered(page.z, n, new)
 		bytes.mine = bytes.mine - #page.z + #text
@@ -708,14 +717,10 @@ local function Move(n)
 	return new
 end
 
--- Friends hold these pages of mine (a holder's holdings, a collector's safe summary): my next pages
--- close above the highest (at most SEEN_AHEAD above my last page: a broken client), and a page of
--- mine among them that never went out moves to a new number; fromDisk (a safe summary, or a holder
--- that doesn't collect: neither has provisional copies), one that went only early too (not one the
--- exporter has from here: it read it from this very table). The number moved.
-local function Seen(ranges, fromDisk)
+-- Numbers of mine in list are in use elsewhere: my next pages close above the highest (at most
+-- SEEN_AHEAD above my last page: a broken client).
+local function Above(list)
 	local data = E.data
-	local list = Ranges.Parse(ranges)
 	local cap = data.n + SEEN_AHEAD
 	for i = #list, 1, -1 do
 		if list[i][1] <= cap then
@@ -726,6 +731,17 @@ local function Seen(ranges, fromDisk)
 			break
 		end
 	end
+end
+
+-- Friends hold these pages of mine (a holder's holdings, a collector's safe summary): my next pages
+-- close above the highest (at most SEEN_AHEAD above my last page: a broken client), and a page of
+-- mine among them that never went out moves to a new number; fromDisk (a safe summary, or a holder
+-- that doesn't collect: neither has provisional copies), one that went only early too (not one the
+-- exporter has from here: it read it from this very table). The number moved.
+local function Seen(ranges, fromDisk)
+	local data = E.data
+	local list = Ranges.Parse(ranges)
+	Above(list)
 	local clash, exported = {}, Ranges.Parse(data.exported[Store.Own() or ""])
 	for n, page in pairs(data.mine) do
 		if type(page) == "table" and (page.o == 0 or (fromDisk and page.o == 2)) and Ranges.Contains(list, n) and not Ranges.Contains(exported, n) then
@@ -770,6 +786,35 @@ function Store.WentOut(n, page, early, start)
 	elseif mine.o == 2 or (mine.o == 0 and not start) then
 		mine.o = 1
 	end
+end
+
+-- What the website holds (its server's archive), for this session only (memory, never saved):
+-- receipt[key], my receipt's done (LefthyTools_EchoesReceipt: every client reads it, see Receipt;
+-- what Delivery tells friends, ew), and told[key], what friends' receipts say (their ew, merged:
+-- only grows; at most SITE_KEYS stores and SITE_RANGES intervals each). union[key]: both, kept until
+-- either changes. A new saved table (a load) starts afresh. version: goes up when my receipt is read.
+local site = { receipt = {}, told = {}, union = {}, version = 0, of = nil }
+
+local function SiteFresh()
+	if site.of ~= E.data then
+		site.of = E.data
+		wipe(site.receipt)
+		wipe(site.told)
+		wipe(site.union)
+		site.version = site.version + 1
+	end
+end
+
+-- What the website holds of key, as ranges ("" if nothing is known).
+local function SiteOf(key)
+	SiteFresh()
+	local union = site.union[key]
+	if not union then
+		local a, b = site.receipt[key], site.told[key]
+		union = (a and b) and Ranges.Union(a, b) or a or b or ""
+		site.union[key] = union
+	end
+	return union
 end
 
 -- Whether a collector holds page n of key safely (a summary told so).
@@ -828,7 +873,8 @@ end
 -- true, or true and "have" (kept already); false and why not: "id" (a key or number that isn't
 -- one), "mine" (my own store's), "page" (not a page: m, z, Base64), "size" (z over 64 KB), "time"
 -- (before the launch or more than a day ahead), "hash" (h doesn't match), "exported" (the exporter
--- has it), "safe" (relaying: a collector holds it), "full" (relaying: no room, E.Store.Fits).
+-- has it), "safe" (relaying: a collector or the website holds it), "full" (relaying: no room,
+-- E.Store.Fits).
 function Store.Put(acct, store, n, page, where, provisional)
 	if where ~= "carry" and where ~= "inbox" then
 		error("E.Store.Put: where is \"carry\" or \"inbox\", got " .. tostring(where), 2)
@@ -854,7 +900,7 @@ function Store.Put(acct, store, n, page, where, provisional)
 		return false, "hash"
 	elseif Ranges.Contains(data.exported[key], n) then
 		return false, "exported"
-	elseif where == "carry" and SafeSomewhere(key, n) then
+	elseif where == "carry" and (SafeSomewhere(key, n) or Ranges.Contains(SiteOf(key), n)) then
 		return false, "safe"
 	elseif where == "carry" and not Store.Fits(acct, store, #page.z) then
 		return false, "full"
@@ -1087,6 +1133,79 @@ function Store.Trim()
 		Changed()
 	end
 	return count
+end
+
+---------------------------------------------------------------------------
+-- What the website holds (site, above): my relayed pages and some of mine go
+---------------------------------------------------------------------------
+
+-- My pages in list the website holds, and which of them go: one that went out from my disk (o = 1,
+-- or from a build before the rule), as for a collector's summary; with at (my own receipt's time,
+-- the website's server's clock), also one that was on my disk before the receipt was written (d <
+-- at: the server read it from my upload, whatever went out of it). Never another one: it never went
+-- out (o = 0), or only early (o = 2, to a collector who keeps it provisional; the site counts only
+-- copies from a disk), and wasn't in my upload, so the site's page with that number is another page
+-- (a WTF folder copied to a second computer or restored from a backup): it stays, and my next upload
+-- brings it to the site too (its receipt then drops it). The number dropped.
+local function SiteDropMine(list, at)
+	local count = 0
+	for n, page in pairs(E.data.mine) do
+		if type(page) == "table" and OnDisk(page) and Ranges.Contains(list, n)
+			and ((page.o ~= 0 and page.o ~= 2) or (at and type(page.d) == "number" and page.d < at)) and DropMine(n) then
+			count = count + 1
+			Reached(n, page)
+		end
+	end
+	if count > 0 then
+		Changed()
+	end
+	return count
+end
+
+-- What the website holds of acct.store, as a friend's receipt says (Delivery's ew): kept for this
+-- session (merged; at most SITE_KEYS stores and SITE_RANGES intervals each: past that it's not taken,
+-- the pages are kept), and the pages it covers go from carry, and of mine the ones that went out
+-- from my disk (SiteDropMine, without a time: my upload isn't what that receipt answered). Never the
+-- inbox: only my own receipt takes from it (Take). The number dropped.
+function Store.SiteHolds(acct, store, ranges)
+	local key = Store.Key(acct, store)
+	local list = key and Ranges.Parse(ranges)
+	if not (list and list[1]) then
+		return 0
+	end
+	SiteFresh()
+	local had = site.told[key]
+	if had == nil and Count(site.told) >= SITE_KEYS then
+		return 0
+	end
+	local merged = Ranges.Union(had, list)
+	if merged ~= had then
+		if #Ranges.Parse(merged) > SITE_RANGES then
+			return 0
+		end
+		site.told[key], site.union[key] = merged, nil
+		Changed() -- (relays don't take those pages any more)
+	end
+	Counted()
+	local count = Drop(acct, store, list, "carry")
+	if key == Store.Own() then
+		count = count + SiteDropMine(list, nil)
+	end
+	return count
+end
+
+-- What the website holds of acct.store: my receipt's and what friends' say, as ranges ("" if
+-- nothing is known; for this session).
+function Store.Site(acct, store)
+	local key = Store.Key(acct, store)
+	return key and SiteOf(key) or ""
+end
+
+-- My receipt's done ({ ["acct.store"] = "ranges" }, read only: what I tell friends, Delivery's ew)
+-- and its version (goes up each time a receipt is read). Empty until the receipt is read.
+function Store.SiteReceipt()
+	SiteFresh()
+	return site.receipt, site.version
 end
 
 ---------------------------------------------------------------------------
@@ -1328,19 +1447,39 @@ local function Listed(ranges)
 	end
 end
 
--- The exporter's receipt (collecting only): its addon loaded (load on demand; nothing if the folder
--- isn't there), the pages it lists dropped from inbox (the ones it read), carry and mine, and kept in
--- exported (Take). upto["<store>"]: the latest arrival of that store's inbox the exporter read (a
+-- What the website holds of acct.store, my own receipt says (done; not collecting): the pages it
+-- lists go from carry, and of mine the ones that went out from my disk or were on my disk before the
+-- receipt was written (at; SiteDropMine). Numbers of mine it lists above my last page are in use
+-- elsewhere (a WTF folder copied or restored): my next pages close above them (Above). Its early
+-- means nothing here (nothing goes for a number the site has only from an early copy), nor does
+-- upto, and the inbox (from when I collected) stays for a collector's receipt.
+local function SiteTake(acct, store, key, done, at)
+	local list = Ranges.Parse(done)
+	if key == Store.Own() then
+		Above(list)
+		SiteDropMine(list, at)
+	end
+	Drop(acct, store, list, "carry")
+end
+
+-- The receipt (every client: a collector's exporter writes one, and the uploader writes the one the
+-- website's server answers with, whose done covers what the server's archive holds of every
+-- friend's store): its addon loaded (load on demand; nothing if the folder isn't there), its done
+-- kept as what the website holds (site: told to friends, ew, and relays don't take those pages).
+-- Collecting, the pages it lists are dropped from inbox (the ones it read), carry and mine, and kept
+-- in exported (Take). upto["<store>"]: the latest arrival of that store's inbox the exporter read (a
 -- store it didn't read: none of its inbox goes). early (a newer exporter's): numbers it has only from
 -- copies that came early; only my provisional pages of them go aside (no early: an older exporter,
--- whose done lists those too). Read in one tick; its stores are taken one a tick after it (TakeNext):
--- a collector's whole inbox at once would be a spike. Each store's pages are its own (Take changes
--- nothing of another store's), and one taken a few ticks later is one whose receipt came a few ticks
--- later: a page that comes meanwhile arrived after what the exporter read (upto), as ever.
-local taking, takingFor = {}, nil -- the receipt's stores still to take, { acct, store, key, done, early, upto }; the saved table they're of
+-- whose done lists those too). Not collecting: SiteTake. Read in one tick; its stores are taken one a
+-- tick after it (TakeNext): a collector's whole inbox at once would be a spike. Each store's pages
+-- are its own (Take changes nothing of another store's), and one taken a few ticks later is one whose
+-- receipt came a few ticks later: a page that comes meanwhile arrived after what the exporter read
+-- (upto), as ever.
+local taking, takingFor = {}, nil -- the receipt's stores still to take, { acct, store, key, done, early, upto[, at, site] }; the saved table they're of
+local receiptCollect -- whether the receipt was read this session collecting (switched on later: read again, as a collector)
 local function Receipt()
 	local data = E.data
-	receiptSession = data.session
+	receiptSession, receiptCollect = data.session, M.db.collect == true
 	local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
 	if load then
 		pcall(load, RECEIPT)
@@ -1350,6 +1489,25 @@ local function Receipt()
 		return
 	end
 	Counted()
+	SiteFresh()
+	wipe(site.receipt)
+	wipe(site.union)
+	for key, ranges in pairs(receipt.done) do
+		if type(key) == "string" and Store.Key(key:sub(1, 8), key:sub(10)) == key and Listed(ranges) then
+			site.receipt[key] = ranges
+		end
+	end
+	site.version = site.version + 1
+	Changed() -- (Delivery tells friends what the site holds of what they have, and relays take none of it)
+	wipe(taking)
+	takingFor = data
+	if not receiptCollect then
+		local at = type(receipt.at) == "number" and receipt.at or nil
+		for key, ranges in pairs(site.receipt) do
+			taking[#taking + 1] = { key:sub(1, 8), key:sub(10), key, ranges, nil, nil, at, true }
+		end
+		return
+	end
 	local upto
 	if type(receipt.upto) == "table" then
 		upto = receipt.upto[data.store]
@@ -1362,8 +1520,6 @@ local function Receipt()
 			keys[key] = true
 		end
 	end
-	wipe(taking)
-	takingFor = data
 	for key in pairs(keys) do
 		local acct, store
 		if type(key) == "string" then
@@ -1381,7 +1537,11 @@ local function TakeNext()
 	while taking[1] do
 		local job = table.remove(taking, 1)
 		local done, aside = Listed(job[4]), Listed(job[5])
-		if takingFor == E.data and (done or aside) then
+		if takingFor == E.data and job[8] then
+			Counted()
+			SiteTake(job[1], job[2], job[3], done, job[7])
+			return
+		elseif takingFor == E.data and (done or aside) then
 			Counted()
 			Take(job[1], job[2], job[3], done, aside, job[6])
 			return
@@ -1398,7 +1558,40 @@ local function Note()
 	end
 end
 
+-- Since when each page of mine is on disk (d), for the receipt (SiteDropMine): a page closed in an
+-- earlier session is in the saved file written at its end, when the game last logged out or reloaded
+-- (E.data.left, noted then; not known: switched off before it, or a build without it, or the clock
+-- went back: now, this load, after that save). Once a load, before Pages.lua closes a stale page at
+-- this start (that one isn't in the saved file as a closed page: it gets its d at the next load), and
+-- not again when switched off and on.
+local stampedFor -- the saved table the pages got their d in
+local function Stamp()
+	local data, now = E.data, E.Now()
+	stampedFor = data
+	local left = data.left
+	left = (type(left) == "number" and left >= 0 and left <= now) and left or now
+	for _, page in pairs(data.mine) do
+		if type(page) == "table" and page.d == nil and OnDisk(page) then
+			page.d = (type(page.e) == "number" and page.e > left) and now or left -- (ended after that save: it's in a later one)
+		end
+	end
+end
+
+-- The game logs out or reloads: the saved file is written now (E.data.left). Switched off, it isn't
+-- noted at the logout, so it's forgotten (the next load takes its own time).
+E.On("PLAYER_LOGOUT", function()
+	E.data.left = E.Now()
+end)
+E.When("stop", function()
+	if E.data then
+		E.data.left = nil
+	end
+end)
+
 E.When("start", function()
+	if stampedFor ~= E.data then
+		Stamp()
+	end
 	Store.Recount()
 	wipe(queue)
 	wipe(carried)
@@ -1416,8 +1609,8 @@ E.When("start", function()
 	wipe(taking)
 end)
 
--- One thing a tick: a page packed, or else a chore; the receipt once a session while collecting
--- (read in one tick, then a store of it a tick). Packing (zlib, Base64 and the hash: 1-2 ms) waits
+-- One thing a tick: a page packed, or else a chore; the receipt once a session (again when collecting
+-- is switched on after it was read; read in one tick, then a store of it a tick). Packing (zlib, Base64 and the hash: 1-2 ms) waits
 -- out a fight: the page stays plain text (q) meanwhile, offered to nobody, saved as it is at a logout
 -- and packed at the next load; the chores wait behind it (the cap counts it unpacked).
 -- (And the cache's safety net, Sweep: a comparison most ticks.)
@@ -1434,7 +1627,7 @@ E.OnTick(function(now)
 		chore()
 	elseif taking[1] then
 		TakeNext()
-	elseif M.db.collect and receiptSession ~= E.data.session then
+	elseif receiptSession ~= E.data.session or (M.db.collect and not receiptCollect) then
 		Receipt()
 	elseif noteDue then
 		noteDue = false
@@ -1743,8 +1936,8 @@ function Store.Inbox()
 	return bytes.inbox, INBOX_NOTE, INBOX_FULL
 end
 
--- The exporter's receipt as the game loaded it (once a session, collecting: Receipt): { at (when the
--- exporter wrote it), upto (the latest arrival of my saved file it had read), read (this session) };
+-- The exporter's receipt as the game loaded it (once a session: Receipt): { at (when the exporter or
+-- the website's server wrote it), upto (the latest arrival of my saved file it had read), read (this session) };
 -- nil: none loaded.
 function Store.ReceiptInfo()
 	local receipt = _G.LefthyToolsEchoesReceipt

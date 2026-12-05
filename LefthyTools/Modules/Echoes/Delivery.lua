@@ -24,11 +24,15 @@ local M = E.module
 -- eh itself only to a build that reads it, see Hello):
 --   B2;eh;<acct>;<store>;<proto>;<maxBytes>;<flags>
 --                       hello: flags c collect, r relay, s share, e takes early pages (with c,
---                       while the inbox isn't full), a an answer (no answer to it); none of c, r,
---                       s: switched off. In answer to a hello, when the flags change
+--                       while the inbox isn't full), w reads ew, a an answer (no answer to it);
+--                       none of c, r, s: switched off. In answer to a hello, when the flags change
 --   B2;es;<acct>.<store>:<ranges>/...    pages I can serve ("1-56,58")
 --   B2;ea;<acct>.<store>:<ranges>/...    my own pages not on my disk yet, to a collector who takes
 --                       them early (older builds read no ea, and send no e)
+--   B2;ew;<acct>.<store>:<ranges>/...    what the website holds of the stores a friend has pages
+--                       of, as my receipt says (its done): only to builds that read it (w in their
+--                       hello; older builds read no ew, and send no w). They drop their relayed
+--                       copies and their own pages that went out from their disk
 --   B2;ed;<collector acct>;<collector store>;<acct>.<store>:<ranges>/...
 --                       pages safe at that collector; passed on by everyone; only grows
 --   B2;eq;<acct>;<store>;<n>;<offset>    send me page n from byte offset (offset = its length: stop)
@@ -447,10 +451,11 @@ end
 -- Lists parsed from saved strings, kept while the string is the same (kept[slot][key] = { text, list }):
 -- after a change only what changed is parsed again, and the others stay the same lists (what's worked
 -- out of them stays valid: Pull's). None: NONE (never changed). Slots: what I hold ("mine", "carry",
--- ...), "exported", "safehere" (a collector's own summary), "safe" (kept.safe[key][collector]) and
--- "union" (SafeOf). Bounded by the stores there are.
+-- ...), "exported", "safehere" (a collector's own summary), "safe" (kept.safe[key][collector]),
+-- "union" (SafeOf), "site" (what the website holds, E.Store.Site) and "receipt" (my receipt's
+-- done, told to friends: SiteSummary). Bounded by the stores there are.
 local NONE = setmetatable({}, { __newindex = function() error("Delivery's empty list is never changed", 2) end })
-local kept = { safe = {}, exported = {}, safehere = {}, union = {} }
+local kept = { safe = {}, exported = {}, safehere = {}, union = {}, site = {}, receipt = {} }
 local function StoredIn(t, key, text)
 	if type(text) ~= "string" or text == "" then
 		t[key] = nil
@@ -807,9 +812,9 @@ function D.Read(word, more)
 			local flags = f[5]
 			return { acct = f[1], store = f[2], proto = proto, maxBytes = maxBytes, collect = flags:find("c", 1, true) ~= nil,
 				relay = flags:find("r", 1, true) ~= nil, share = flags:find("s", 1, true) ~= nil, answer = flags:find("a", 1, true) ~= nil,
-				early = flags:find("e", 1, true) ~= nil }
+				early = flags:find("e", 1, true) ~= nil, site = flags:find("w", 1, true) ~= nil }
 		end
-	elseif word == "es" or word == "ea" then
+	elseif word == "es" or word == "ea" or word == "ew" then
 		local items = #f == 1 and ReadItems(f[1])
 		if items then
 			return { items = items }
@@ -883,12 +888,12 @@ local out = {}         -- my other messages, waiting their turn: { id, message, 
 local queued = {}      -- record -> true: my messages in Beacon's queue, not sent yet
 local answersOut = {}  -- gameAccountID -> my answers to them waiting in out (Control)
 local outstanding = 0
--- My summaries, per kind (es: what I hold, ea: my early pages, ed: what's safe): what I told each
--- friend, gameAccountID -> { at, full, gen, stamp, sent = { [mark] = ranges text } } (Due), and how
--- many of each kind wait in out for them (Control).
+-- My summaries, per kind (es: what I hold, ea: my early pages, ed: what's safe, ew: what the website
+-- holds): what I told each friend, gameAccountID -> { at, full, gen, stamp, sent = { [mark] = ranges
+-- text } } (Due; ew: SiteSummary), and how many of each kind wait in out for them (Control).
 local sentEarly = {}
-local tracks = { es = {}, ea = sentEarly, ed = {} }
-local summariesOut = { es = {}, ea = {}, ed = {} }
+local tracks = { es = {}, ea = sentEarly, ed = {}, ew = {} }
+local summariesOut = { es = {}, ea = {}, ed = {}, ew = {} }
 -- The rate, in any second: when my last RATE messages went, and the last PEER_RATE to each friend
 -- (oldest first), and how many wait in Beacon's queue for each.
 local sentTimes, peerTimes, waitingFor = {}, {}, {}
@@ -921,9 +926,10 @@ end
 -- (e: a collector of this build takes pages early, as provisional ones; not while its inbox is full:
 -- it asks for nothing then, and authors keep their pages to 30 minutes. A change is a hello to
 -- everyone (Hellos): the inbox fills only as pages come, and empties only by the exporter's receipt.
--- Older builds look for each letter on its own: an unknown one changes nothing for them.)
+-- Older builds look for each letter on its own: an unknown one changes nothing for them. w: this
+-- build reads ew, what the website holds: older builds get none.)
 local function MyFlags(answer)
-	return (M.db.collect and (S.InboxFull() and "c" or "ce") or "") .. (M.db.relay and "r" or "") .. "s" .. (answer and "a" or "")
+	return (M.db.collect and (S.InboxFull() and "c" or "ce") or "") .. (M.db.relay and "r" or "") .. "sw" .. (answer and "a" or "")
 end
 
 -- Whether a friend takes my pages early: their account checked, they collect, their build keeps
@@ -1370,7 +1376,7 @@ end
 ---------------------------------------------------------------------------
 
 local function ResetPeer(id)
-	tracks.es[id], tracks.ea[id], tracks.ed[id] = nil, nil, nil
+	tracks.es[id], tracks.ea[id], tracks.ed[id], tracks.ew[id] = nil, nil, nil, nil
 end
 
 -- Requests to one holder are given up (another may answer, or the same again later), also the ones
@@ -1425,13 +1431,15 @@ local function OnHello(id, msg, now)
 	if not peer or peer.key ~= key then
 		peer = { holdings = {}, earlyHoldings = {}, keys = 0 }
 		peers[id] = peer
+		tracks.ew[id] = nil -- (what I told of the website was for someone else's store: peer.gen starts again)
 	end
 	if msg.early and not peer.early then
 		sentEarly[id] = nil -- (they take pages early now: all of mine not on disk go to them at once)
 	end
 	peer.acct, peer.store, peer.key = msg.acct, msg.store, key
 	peer.proto, peer.maxBytes = msg.proto, msg.maxBytes
-	peer.collect, peer.relay, peer.share, peer.early = msg.collect, msg.relay, msg.share, msg.early
+	peer.collect, peer.relay, peer.share, peer.early, peer.site = msg.collect, msg.relay, msg.share, msg.early, msg.site
+	peer.gen = (peer.gen or 0) + 1 -- (what the website holds of what they have: worked out again, SiteSummary)
 	if not msg.answer then
 		-- They (re)started: they need mine, and everything I hold again; theirs comes again (the
 		-- pages they offered early too: a crash may have lost them). What they asked of me before is
@@ -1713,6 +1721,72 @@ function SafeSummary(id, now)
 end
 end
 
+-- What the website holds: mine to friends (SiteSummary), theirs from them (OnSite). (In a block of
+-- their own: Lua allows a file 200 locals.)
+local SiteSummary, OnSite
+do
+-- What the website holds as my receipt says (E.Store.SiteReceipt: its done), to one friend whose
+-- build reads it (w in their hello): of every store they offer (their holdings) the part the site
+-- holds; while I neither relay nor collect (then nobody sends me holdings), of their own store all
+-- of it. Nothing of a store they have nothing of: a friend gets only what they can drop.
+-- Only what they haven't heard of yet (they keep it for their session; a hello that they (re)started
+-- starts afresh), at most every SUMMARY_GAP, and worked out only when my receipt (its version) or
+-- their holdings (peer.gen) changed: else nothing.
+function SiteSummary(id, peer, now)
+	local receipt, version = S.SiteReceipt()
+	local s = tracks.ew[id]
+	if not s then
+		s = { at = -math.huge, sent = {} }
+		tracks.ew[id] = s
+	end
+	if now - s.at < SUMMARY_GAP or summariesOut.ew[id] or (s.gen == version and s.stamp == peer.gen) then
+		return false
+	end
+	s.gen, s.stamp = version, peer.gen
+	local items, head = {}, "B2;ew;"
+	local blind = not (M.db.relay or M.db.collect) -- (no holdings come to me)
+	for key, ranges in pairs(receipt) do
+		local held = peer.holdings[key]
+		if (held or (blind and key == peer.key)) and WireKey(key) then
+			local list = StoredIn(kept.receipt, key, ranges)
+			if held then
+				list = Ranges.Minus(list, Ranges.Minus(list, held)) -- (what they hold of it)
+			end
+			local text = Ranges.Format(list)
+			if text ~= "" and s.sent[key] ~= text then
+				local new = s.sent[key] and Ranges.Minus(list, Stored(s.sent[key])) or list -- (they keep what they heard)
+				s.sent[key] = text
+				if new[1] then
+					WriteItems(key, new, MAX_BYTES - #head, items)
+				end
+			end
+		end
+	end
+	if not items[1] then
+		return false
+	end
+	table.sort(items)
+	local messages, marks = Pack(head, items, "")
+	for i, message in ipairs(messages) do
+		Control(id, message, "ew", nil, nil, marks[i])
+	end
+	s.at = now
+	return true
+end
+
+-- What the website holds, as a friend's receipt says (ew): of accounts I take (a friend's or mine),
+-- kept for this session, and my relayed copies of those pages and my own that went out from my disk
+-- go (E.Store.SiteHolds). Like a collector's summary, but never passed on: only what a friend's own
+-- receipt says travels.
+function OnSite(_, msg, now)
+	for _, item in ipairs(msg.items) do
+		if Accepted(item[2], now) then
+			S.SiteHolds(item[2], item[1]:sub(10), Ranges.Format(item[3]))
+		end
+	end
+end
+end
+
 ---------------------------------------------------------------------------
 -- Pulling: asking holders for the pages I want
 ---------------------------------------------------------------------------
@@ -1777,12 +1851,18 @@ do
 		return true
 	end
 
+	-- What the website holds of key (E.Store.Site: my receipt's and what friends' say), as a list.
+	local function SiteList(key)
+		local acct, store = Split(key)
+		return StoredIn(kept.site, key, S.Site(acct, store))
+	end
+
 	-- What of key I don't want. Collecting: what's in my inbox, exported, or in my relay cache (it moves
 	-- over, MoveOne); offered early (early): also what I hold provisionally (a page's number taken:
 	-- nothing early comes into it); offered as on a disk: not what I hold provisionally (a check: does
 	-- the copy match?) unless it was checked this session and didn't. Relaying: what's in my cache, safe
-	-- at a collector, held by an online friend who collects (as good as safe: it will be at their next
-	-- session), or by COPIES online friends besides the author.
+	-- at a collector, on the website, held by an online friend who collects (as good as safe: it will
+	-- be at their next session), or by COPIES online friends besides the author.
 	-- Kept (pull.unwanted) while what it's made of is the same: the same lists (kept: parsed again only
 	-- when their text changed), the same friends' holdings of key (pull.held, pull.peers). memo: worked
 	-- out anew, once per Pull (the tests' check of what's kept).
@@ -1802,8 +1882,8 @@ do
 			list = Ranges.Union(Ranges.Union(Ranges.Union(inbox, exported), carry), last)
 			t[key] = { list, inbox, exported, carry, last }
 		else
-			local carry, safe, held = Have("carry", key), SafeOf(key), pull.held[key] or 0
-			if e and e[2] == carry and e[3] == safe and e[4] == held and e[5] == pull.peers then
+			local carry, safe, held, site = Have("carry", key), SafeOf(key), pull.held[key] or 0, SiteList(key)
+			if e and e[2] == carry and e[3] == safe and e[4] == held and e[5] == pull.peers and e[6] == site then
 				return e[1]
 			end
 			local covered, copies = NONE, {}
@@ -1815,8 +1895,8 @@ do
 					copies[#copies + 1] = mine
 				end
 			end
-			list = Ranges.Union(Ranges.Union(carry, safe), Ranges.Union(covered, CoveredBy(copies, COPIES)))
-			t[key] = { list, carry, safe, held, pull.peers }
+			list = Ranges.Union(Ranges.Union(Ranges.Union(carry, safe), site), Ranges.Union(covered, CoveredBy(copies, COPIES)))
+			t[key] = { list, carry, safe, held, pull.peers, site }
 		end
 		return list
 	end
@@ -2389,6 +2469,7 @@ local function OnHoldings(id, msg, now)
 				peer.keys = peer.keys + (had and 0 or 1)
 				peer.holdings[key] = merged
 				peer.order = had and peer.order or nil -- (their keys in order: one more)
+				peer.gen = (peer.gen or 0) + 1
 				pull.held[key] = (pull.held[key] or 0) + 1
 				Stir(key)
 			end
@@ -2478,6 +2559,8 @@ local function Handle(id, word, more, now)
 		OnEarly(id, msg, now)
 	elseif word == "ed" then
 		OnSafe(id, msg, now)
+	elseif word == "ew" then
+		OnSite(id, msg, now)
 	elseif word == "eq" then
 		OnRequest(id, msg)
 	elseif word == "eb" then
@@ -2578,7 +2661,8 @@ local function Reset()
 		end
 	end
 	for _, t in ipairs({ peers, owedHello, incoming, inflight, partials, bad, checked, noRoom, silentAt, xmap, serves, active, out, queued,
-			answersOut, tracks.es, tracks.ea, tracks.ed, summariesOut.es, summariesOut.ea, summariesOut.ed, sentTimes, peerTimes, waitingFor }) do
+			answersOut, tracks.es, tracks.ea, tracks.ed, tracks.ew, summariesOut.es, summariesOut.ea, summariesOut.ed, summariesOut.ew, sentTimes,
+			peerTimes, waitingFor }) do
 		wipe(t)
 	end
 	inHead, inTail, outstanding = 1, 0, 0
@@ -2679,6 +2763,9 @@ local function Housekeeping(now)
 			end
 			if peer.share or peer.relay or peer.collect then
 				went = SafeSummary(id, now) or went
+			end
+			if peer.site then
+				went = SiteSummary(id, peer, now) or went
 			end
 			told = told + (went and 1 or 0)
 		end

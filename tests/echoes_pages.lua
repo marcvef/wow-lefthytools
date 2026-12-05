@@ -1203,9 +1203,11 @@ do
 	Store.Recount()
 	check(Store.InboxFull() and Store.Put(A, "00000010", 138, bigPage(), "inbox"),
 		"8 MB: the inbox is full (the delivery stops pulling); a page that still comes is kept")
-	check(loads == 0, "collecting off: the receipt isn't loaded")
+	check(loads == 2 and LefthyToolsEchoesReceipt == nil, "collecting off: the receipt is looked for too, once a session (no folder here:"
+		.. " nothing changes), got " .. loads)
 
 	-- The receipt: with collecting on, loaded at login; what it lists goes from inbox, carry and mine.
+	loads = 0
 	fresh(acct)
 	LT:SetModuleSetting(M, "collect", true)
 	for n = 1, 5 do Store.Put(A, B, n, friendPage(n, E.Now()), "inbox") end
@@ -1528,6 +1530,121 @@ do
 	check(sizesAgree(), "(the sizes agree)")
 	MOCK_RECEIPT, LefthyToolsEchoesReceipt = nil, nil
 	LT:SetModuleSetting(M, "collect", false)
+end
+
+section("Echoes pages: not collecting: the website's receipt")
+do
+	-- A PC that uploads gets a receipt from the website's server (the same addon as the exporter's,
+	-- its done: what the server's archive holds of every friend's store). Not collecting, my relayed
+	-- pages it lists go; of mine, the ones that were on my disk before it was written (d: the server
+	-- read them from my upload) and the ones that went out from my disk. Never one that never went out
+	-- (or went only early) and wasn't in my upload: the site's page with that number is another one (a
+	-- WTF folder copied or restored); my next upload brings mine. Its early drops nothing, the inbox
+	-- (from when I collected) stays, nothing becomes exported.
+	loads = 0
+	fresh(acct)
+	local G = A .. ".0c77e1f8"
+	for n = 1, 4 do Store.Close(n, E.Now(), header(n, E.Now()) .. "\n.0;t\n") end
+	for n = 1, 4 do Store.Put(A, B, n, friendPage(n, E.Now()), "carry") end
+	for n = 1, 2 do Store.Put(A, "0c77e1f8", n, friendPage(n, E.Now()), "carry") end
+	local old = friendPage(1, E.Now())
+	E.data.inbox[friend] = { [1] = { t = old.t, h = old.h, m = old.m, z = old.z, s = E.data.session, a = E.Now() } }
+	Store.Recount()
+	Advance(3, 0.25)
+	check(loads == 1 and next((Store.SiteReceipt())) == nil, "(not collecting: the receipt is looked for; none yet)")
+	reload(5)
+	local left = E.data.left
+	check(type(left) == "number" and E.data.mine[1].d == left and E.data.mine[4].d == left,
+		"pages closed the session before: on my disk since the logout that saved them (d)")
+	for n = 5, 7 do Store.Close(n, E.Now(), header(n, E.Now()) .. "\n.0;t\n") end
+	Advance(3, 0.25)
+	check(E.data.mine[5].d == nil and E.data.mine[5].m ~= "t", "closed this session: not on disk, no d (packed)")
+	Store.WentOut(6, E.data.mine[6], true) -- (6 went only early to a collector: o = 2)
+	local at = E.Now() -- (the receipt: written after the upload of that save, before 5-7 were saved)
+	MOCK_RECEIPT = { v = 1, at = at, done = { [own] = "1-3,5-7,40", [friend] = "1-2,4", [G] = "", ["bad key"] = "1",
+		[A .. ".0c77e1f4"] = "nonsense" }, upto = { [STORE] = at }, early = { [own] = "4", [friend] = "3" } }
+	skew = skew + 60
+	reload(1)
+	check(E.data.mine[5].d == E.data.left and E.data.left > at, "(5-7 on disk now, since after the receipt)")
+	Store.WentOut(7, E.data.mine[7]) -- (a part of 7 went out from my disk: o = 1)
+	Advance(3, 0.25)
+	check(loads == 3, "read at every login, collecting or not, got " .. loads)
+	check(Ranges.Of(E.data.mine) == "4-6", "mine: 1-3 go (on my disk before the receipt: uploaded), 7 too (it went out from my disk);"
+		.. " 4 stays (only in early), 5 (never went out, saved after the receipt: the site's 5 is another page) and 6 (went only"
+		.. " early), got " .. Ranges.Of(E.data.mine))
+	check(Ranges.Of(E.data.carry[friend]) == "3" and Ranges.Of(E.data.carry[G]) == "1-2", "relayed: 1, 2 and 4 go; 3 (only in early)"
+		.. " and another store's (nothing listed) stay")
+	check(Ranges.Of(E.data.inbox[friend]) == "1" and next(E.data.exported) == nil and E.data.provisional == nil,
+		"the inbox stays, nothing exported or provisional (that's a collector's receipt)")
+	check(E.data.top == 40, "a number of mine above my last page (another computer with this folder?): my next pages close above it")
+	check(E.data.safeTo and E.data.safeTo.n == 7, "how far my recording is safe: 7, got " .. tostring(E.data.safeTo and E.data.safeTo.n))
+	local refusedOk, why = Store.Put(A, B, 1, friendPage(1, E.Now()), "carry")
+	check(refusedOk == false and why == "safe" and Store.Site(A, B) == "1-2,4" and Store.Site(A, "0c77e1f8") == "",
+		"what the site holds isn't relayed again (refused as safe)")
+	local receipt = Store.SiteReceipt()
+	check(receipt[own] == "1-3,5-7,40" and receipt[friend] == "1-2,4" and receipt[G] == nil and receipt["bad key"] == nil
+		and receipt[A .. ".0c77e1f4"] == nil, "kept for friends: done, bad and empty entries left out")
+	-- The next upload: the receipt after it (written after 5 and 6 were saved) drops them too.
+	MOCK_RECEIPT = { v = 1, at = E.Now(), done = { [own] = "1-3,5-7,40", [friend] = "1-2,4" }, early = { [own] = "4", [friend] = "3" } }
+	skew = skew + 60
+	reload(1)
+	Advance(3, 0.25)
+	check(Ranges.Of(E.data.mine) == "4" and Ranges.Of(E.data.carry[friend]) == "3", "the next receipt: 5 and 6 go (uploaded now), 4 stays, got "
+		.. Ranges.Of(E.data.mine))
+	-- A page that moves to a new number isn't on disk under it: no d.
+	check(Store.Elsewhere(acct, STORE, "4") == 1 and E.data.mine[41] and E.data.mine[41].d == nil and E.data.mine[41].o == 0,
+		"page 4 moves (another page 4 elsewhere): to 41, without d")
+	-- Switched off, the logout's time isn't noted: forgotten (the next load takes its own).
+	LT:SetModuleEnabled("echoes", false)
+	check(E.data.left == nil, "switched off: the last save's time forgotten")
+	start()
+	-- A receipt without a time: of mine only the ones that went out go.
+	Store.WentOut(41, E.data.mine[41])
+	reload(1)
+	MOCK_RECEIPT = { v = 1, done = { [own] = "41" } }
+	reload(1)
+	Advance(3, 0.25)
+	check(E.data.mine[41] == nil, "a receipt without a time: 41 went out from my disk, it goes")
+	check(sizesAgree(), "(the sizes agree)")
+	MOCK_RECEIPT, LefthyToolsEchoesReceipt = nil, nil
+end
+
+section("Echoes pages: what friends' receipts say the website holds (E.Store.SiteHolds)")
+do
+	-- A friend's receipt (Delivery's ew): kept for the session, my relayed copies go, and of mine only
+	-- the ones that went out from my disk (that receipt didn't answer my upload: d means nothing).
+	fresh(acct)
+	for n = 1, 3 do Store.Close(n, E.Now(), header(n, E.Now()) .. "\n.0;t\n") end
+	for n = 1, 3 do Store.Put(A, B, n, friendPage(n, E.Now()), "carry") end
+	local old = friendPage(1, E.Now())
+	E.data.inbox[friend] = { [1] = { t = old.t, h = old.h, m = old.m, z = old.z, s = E.data.session, a = E.Now() } }
+	Store.Recount()
+	Advance(3, 0.25)
+	reload(1)
+	Store.WentOut(1, E.data.mine[1])
+	Store.WentOut(3, E.data.mine[3], true)
+	check(E.data.mine[1].o == 1 and E.data.mine[2].o == 0 and E.data.mine[3].o == 2 and E.data.mine[2].d, "(1 went out, 2 never, 3 only early)")
+	check(Store.SiteHolds(A, B, "1-2") == 2 and Ranges.Of(E.data.carry[friend]) == "3" and Store.Site(A, B) == "1-2",
+		"relayed: 1-2 go, kept as what the site holds")
+	check(Store.SiteHolds(A, B, "4") == 0 and Store.Site(A, B) == "1-2,4", "merged (only grows)")
+	check(Store.SiteHolds(acct, STORE, "1-3") == 1 and Ranges.Of(E.data.mine) == "2-3",
+		"mine: 1 goes (out from my disk); 2 (never went out) and 3 (only early) stay, whatever their d")
+	check(Ranges.Of(E.data.inbox[friend]) == "1" and next(E.data.exported) == nil, "the inbox stays, nothing exported")
+	check(select(2, Store.Put(A, B, 2, friendPage(2, E.Now()), "carry")) == "safe", "not relayed again")
+	check(Store.SiteHolds("x", B, "1") == 0 and Store.SiteHolds(A, B, "nonsense") == 0 and Store.SiteHolds(A, B, nil) == 0,
+		"no key, no ranges: nothing")
+	-- Bounded: 300 intervals a store, 200 stores.
+	local parts = {}
+	for i = 1, 301 do parts[i] = tostring(i * 2) end
+	Store.Put(A, "0c77e1f9", 2, friendPage(2, E.Now()), "carry")
+	check(Store.SiteHolds(A, "0c77e1f9", table.concat(parts, ",")) == 0 and Store.Site(A, "0c77e1f9") == "" and E.data.carry[A .. ".0c77e1f9"][2],
+		"more than 300 intervals: not taken, nothing dropped")
+	for i = 1, 198 do Store.SiteHolds(A, ("%08x"):format(i), "1") end
+	check(Store.Site(A, ("%08x"):format(198)) == "1" and Store.SiteHolds(A, "0c77e1fa", "1") == 0 and Store.Site(A, "0c77e1fa") == "",
+		"200 stores kept, no more")
+	reload(1)
+	check(Store.Site(A, B) == "" and next((Store.SiteReceipt())) == nil, "memory only: a new session knows nothing of it")
+	check(sizesAgree(), "(the sizes agree)")
 end
 
 section("Echoes pages: what Held and SafeHere keep is what they'd work out anew")

@@ -32,9 +32,9 @@ Files, in `Modules/Echoes/`, in the order they load (the TOC):
 | `Path.lua` | the capture's path: polls, the store rule, travel modes, segments and their causes, the zone, the session lines; what the capture files share (`E.capture`) |
 | `Events.lua` | the capture's events: level-ups, quests, deaths, kills, loot, gathering, collections, bosses, flights |
 | `Changes.lua` | what the capture compares with what it wrote before: XP, AFK, group, gear, reputation, professions, the hearthstone, honor, dungeons and battlegrounds, /played |
-| `Store.lua` | the closed pages (`E.Store`: packing, what's kept, the API for the delivery), range strings (`E.Ranges`), the exporter's receipt, `/lefthy echoes` (`E.Command`, `E.OnStatus`) |
+| `Store.lua` | the closed pages (`E.Store`: packing, what's kept, the API for the delivery), range strings (`E.Ranges`), the receipt (the exporter's, or the website's server's) and what the website holds, `/lefthy echoes` (`E.Command`, `E.OnStatus`) |
 | `Pages.lua` | the open page: starting, joining, closing, going on after a `/reload`; my account (`E.MyAccount`) and character (`E.Character`) |
-| `Delivery.lua` | pages from friends to the collector through Beacon (`E.Delivery`): the `B2;e...` messages, pulling, relaying, collecting, what's safe, the budget, the probe (Delivery, below) |
+| `Delivery.lua` | pages from friends to the collector through Beacon (`E.Delivery`): the `B2;e...` messages, pulling, relaying, collecting, what's safe, what the website holds, the budget, the probe (Delivery, below) |
 | `Admin.lua` | the admin window (`E.Admin`, `/lefthy echoes window`): what Store.lua and Delivery.lua keep, as a table (The admin window, below) |
 
 What the files share (`E`):
@@ -405,11 +405,12 @@ LefthyToolsEchoesDB = {
     state = { ... },    -- the encoder's state: E.state itself
   },
   mine = {            -- my closed pages
-    [211] = { t = 1793449200, e = 1793451000, h = "7a2b9c01", m = "z", z = "eJzt...", s = 40, o = 2 }, -- went only early
-    [212] = { t = 1793451000, e = 1793452700, h = "5e1f09aa", m = "z", z = "eJzt...", s = 40, o = 1 },
+    [211] = { t = 1793449200, e = 1793451000, h = "7a2b9c01", m = "z", z = "eJzt...", s = 40, o = 2, d = 1793452790 }, -- went only early
+    [212] = { t = 1793451000, e = 1793452700, h = "5e1f09aa", m = "z", z = "eJzt...", s = 40, o = 1, d = 1793452790 },
     [213] = { t = 1793452700, e = 1793454500, m = "t", z = "E1;...", q = 1, s = 41, o = 0 }, -- closed, waiting to be packed
   },
-  safeTo = { n = 210, e = 1793449200 },  -- the newest page of mine that went because a collector holds it (/lefthy echoes)
+  safeTo = { n = 210, e = 1793449200 },  -- the newest page of mine that went because a collector (or the website) holds it (/lefthy echoes)
+  left = 1793452790,  -- when the game last logged out or reloaded (the saved file's time; nil: switched off since): for d
   carry = { ["5e6f7a8b.0c77e1f2"] = { [57] = { t, h, m, z, s = 41, a = 1793450000 } } }, -- friends' pages I relay
   safe = { ["5e6f7a8b.0c77e1f2"] = { ["c011ec70.12345678"] = "1-56" } },              -- collectors' summaries
   heard = { ["5e6f7a8b.0c77e1f2"] = 1793450000 },                                      -- when a store in safe was last heard of first-hand
@@ -451,6 +452,12 @@ sizes are counted (when recording starts). A stored page is `{ t, h, m, z }`:
   my disk), `2` parts went only early (to collectors, while it wasn't on my disk: they keep it
   provisional); none: closed by a build before the rule, counts as out (numbers used twice, below).
 - `p` (inbox): `1` provisional: it came early, not confirmed yet (early pages, below).
+- `d` (mine): since when it's on my disk: set once a load (when recording starts, before a stale page
+  closes) on every page closed in an earlier session that has none, to `left` (the time of the
+  logout or `/reload` that saved it, noted then), or now (this load) when that isn't known
+  (switched off since, a build without it, the clock went back) or the page ended after it. A page
+  that moves to a new number loses it (on disk under that number from the next load). Only the
+  website's receipt reads it (The receipt, below); older builds ignore it.
 
 `provisional` (a collector's): `{ ["acct.store"] = { [n] = hash } }`, provisional pages the
 exporter's receipt took out of the inbox (the exporter has them) that aren't confirmed yet. Their
@@ -732,11 +739,12 @@ so it changes with it, and my pages' key with it (the store stays).
 
 **What's kept** (design section 7):
 
-- **mine:** until a collector holds a page safely (`E.Store.Safe`), at most 2 MB (about 250 hours).
-  Over it, after every packed page and at the start, the oldest go, first the ones a relay is known
-  to carry (`E.Store.Carried`, this session).
+- **mine:** until a collector holds a page safely (`E.Store.Safe`) or the website does (The receipt,
+  below: what my receipt or a friend's says, by its rules), at most 2 MB (about 250 hours). Over
+  it, after every packed page and at the start, the oldest go, first the ones a relay is known to
+  carry (`E.Store.Carried`, this session).
 - **carry:** 512 KB in all, 128 KB per author's store (`E.Store.Put` refuses what doesn't fit), 30
-  days after a page came (at the start), and dropped once a collector holds it safely.
+  days after a page came (at the start), and dropped once a collector or the website holds it.
 - **inbox:** dropped only by the exporter's receipt (only the pages it read). At 4 MB one chat line
   a session asks to run the exporter; at 8 MB `E.Store.InboxFull()` says so and the delivery stops
   pulling (a page still on its way is kept), and its hello no longer says `e` (Delivery: authors
@@ -751,9 +759,17 @@ so it changes with it, and my pages' key with it (the store stays).
   an open page from before it goes unclosed). While `LT.LAUNCH_DAY` isn't set nothing runs and nothing
   is noted, so the pages from before it still go once it's set. Older builds ignore `launched`.
 
-**The exporter's receipt** (collecting on): once a session, on the tick,
-`LoadAddOn("LefthyTools_EchoesReceipt")` (load on demand; a folder that isn't there does nothing, and
-a new one needs a game restart), then `LefthyToolsEchoesReceipt.done` (`{ ["acct.store"] = "1-57" }`,
+**The receipt** (every client, collecting or not): once a session, on the tick (and again when
+collecting is switched on after it was read), `LoadAddOn("LefthyTools_EchoesReceipt")` (load on
+demand; a folder that isn't there does nothing, and a new one needs a game restart). Two programs
+write it, the same addon in the same format: the exporter on a collector's PC, and the uploader on
+a friend's PC (it sends the saved file's `LefthyToolsEchoesDB` to the website's server in the
+background and writes the receipt the server answers with: the server's archive, all friends'
+stores in it, not just this PC's). Its `done` is kept for the session as what the website holds
+(below). Collecting, the receipt works as it always has; not collecting, see "Not collecting".
+
+**Collecting** (the exporter's receipt, or the server's for a collector that uploads):
+`LefthyToolsEchoesReceipt.done` (`{ ["acct.store"] = "1-57" }`,
 the pages the exporter has a version of from a disk: an author's own, or an inbox page without `p`),
 `early` (the same form: the numbers it has only from copies that came early, inbox pages with `p`)
 and `upto` (`{ ["<store>"] = <time> }`: per collector's store, the latest inbox arrival `a` of its
@@ -784,11 +800,69 @@ by its arrival). Arrival times keep it so whatever the clock does: an inbox page
 one before it (`a` at least one more than `arrived`, the latest one given, which is kept in the saved
 data and only grows: also after the receipt emptied the inbox).
 
+**Not collecting** (the website's receipt, on a PC that uploads): `done` is, per store, the closed
+pages the server's archive holds a version of from a disk (an author's own page, or an inbox page
+without `p`); `at` is when the server wrote it (its clock). For each of its stores, one a tick:
+
+- **My relayed pages** it lists go, as for a collector's summary (`ed`): the receipt names numbers,
+  not hashes, and a relay's copy is only ever a copy of a page from its author's disk.
+- **My own pages** it lists go when the server read them from my upload: on my disk before the
+  receipt was written (`d` < `at`; the uploader sends the saved file after every logout or
+  `/reload`, the server answers after reading it). And, as for a collector's summary, one that went
+  out from my disk (`o` 1, or none: an older build's): a friend's copy of it may be what reached the
+  site. Any other page stays: it never went out (`o` 0) or only early (`o` 2: the site counts only
+  copies from a disk), and the receipt was written before the save that holds it (or it isn't on
+  disk yet), so the site's page with that number is another page (a WTF folder copied to a second
+  computer that uploads too, or restored from a backup). My next upload carries mine (the archive
+  keeps every version of a number used twice), and the receipt after it drops it. Nothing moves to
+  a new number for the site: a page the server read from my upload would then reach it twice.
+- Numbers of mine above my last page (another computer with this folder, a restored backup) raise
+  `top`: my next pages close above them (at most 10,000 above, as for holdings).
+- `early` drops nothing (nothing goes for a number the site has only from a copy that came early);
+  `upto` means nothing here; the inbox (left from when I collected) stays for a collector's receipt;
+  nothing goes into `exported` or `provisional`.
+
+**What the website holds** (`site` in Store.lua, memory only, this session): my receipt's `done`,
+and what friends' receipts say (Delivery's `ew`: merged, only grows; at most 200 stores and 300
+intervals each, past that not taken: those pages are kept). A relay doesn't take what it covers
+(`E.Store.Put` refuses it as `safe`, and pulling doesn't ask for it). What a friend's receipt says
+drops my relayed copies and my own pages that went out from my disk (`E.Store.SiteHolds`; their
+receipt didn't answer my upload, so `d` means nothing there), never the inbox. Only my own receipt
+goes on to friends (Delivery: `ew`), never what friends told me: a receipt's word travels one step.
+
+**A receipt the website's server wrote, and the rest.** Its `done` covers every friend's store, not
+just this PC's pages:
+
+- **A collector that uploads** (its PC has the uploader): the receipt takes from its inbox, carry and
+  mine as it always has (`upto` and `early` come for its inbox). Every number of `done` without an
+  inbox page goes into `exported` (unless provisional), so `exported` grows to what the site holds
+  of every friend's store: its own summary (`ed`, from `SafeHere`) tells everyone, `E.Store.Put`
+  refuses those pages as exported, and the status counts them as exported. A collector's own pages
+  go on `done` as before (the exporter read this very table): with the server's receipt the site
+  may have a number of mine from another computer with my folder, so a collector shouldn't share
+  its WTF folder with a second PC that plays.
+- **An author's page that never went out**, uploaded by its own PC: a collector's summary (now the
+  site's `done`) covers its number, and without `exported` of its own a non-collector's `Seen` moves
+  it to a new number (it never went out, so the collector's page with that number looks like
+  another). Its own receipt drops it first (read in the first seconds after login, before friends'
+  summaries come); if a summary comes first, the page reaches the site twice (the second time under
+  its new number, the exporter warns), never lost.
+- **Clocks:** `d` is the realm's clock at the logout, `at` the server's when it wrote the receipt,
+  some seconds after the upload. A server clock behind the realm's by more than those seconds keeps
+  such pages for one more upload; one ahead could let a page saved just after an older receipt
+  count as uploaded, which matters only if the site holds another page with its number.
+- **Left over:** a receipt that answers an upload still under way when the game saves again (two
+  `/reload`s within the upload's seconds), or another WoW account's upload on this PC (one receipt
+  folder per game: every account reads it, each takes its own stores), can have an `at` after a
+  page's `d` though its upload didn't carry that page. Again only a number used twice can lose a
+  page that way. Copy a WTF folder only to move, not to play on both.
+
 **After the start**, one a tick: a waiting page packed, else the next chore (the launch day, old
 relayed pages, collectors' summaries of stores not heard of for 60 days with the status's names and
 newest pages of stores nothing is kept of, the 2 MB cap, the 4 MB line), else the receipt: read in
 one tick, then one of its stores a tick (one whose ranges list nothing is passed over in the same
-tick), so a collector's whole inbox never goes in one frame. Each store's pages are its own (taking
+tick), so a collector's whole inbox never goes in one frame (not collecting: one store's relayed
+pages and my own a tick). Each store's pages are its own (taking
 one changes nothing of another), so a store taken a few ticks later is as if the receipt had come
 that much later: a page that comes meanwhile arrived after what the exporter read (`upto`) and
 stays, as ever; without `upto` (an older exporter) the same race was there before, between the
@@ -828,7 +902,7 @@ strings in it are the kept ones.
 | `E.Store.Shareable(page)` | packed (`z`) or Base64 of the text (`r`), not waiting |
 | `E.Store.Page(acct, store, n[, early])` | a page to serve, and where (`"mine"`, `"inbox"`, `"carry"`); nil if I don't have it (mine: or it isn't offered, unless `early`: then a shareable one not on disk too, for a collector who takes it early; inbox: or it's provisional) |
 | `E.Store.Held(where)` | `{ ["acct.store"] = "ranges" }` of `"mine"` (the pages I offer), `"early"` (mine shareable and not on disk yet), `"carry"`, `"inbox"` (provisional pages left out) or `"provisional"` (provisional pages in the inbox and in `provisional`) |
-| `E.Store.Put(acct, store, n, page, where[, provisional])` | a friend's page received, `where` `"carry"` or `"inbox"`; `page` = `{ t, h, m, z }`, kept as a copy with `s` and `a` (`provisional`, inbox only: it came early, kept with `p = 1`). `true` (`true, "have"`: had it), or `false` and why: `id`, `mine` (my own store's), `page` (not `z`/`r` Base64), `size` (over 64 KB), `time` (before the launch, more than a day ahead), `hash` (`h` isn't `LT.Hash32(z)`; Put checks it), `exported`, `safe` (relaying a page a collector holds), `full` |
+| `E.Store.Put(acct, store, n, page, where[, provisional])` | a friend's page received, `where` `"carry"` or `"inbox"`; `page` = `{ t, h, m, z }`, kept as a copy with `s` and `a` (`provisional`, inbox only: it came early, kept with `p = 1`). `true` (`true, "have"`: had it), or `false` and why: `id`, `mine` (my own store's), `page` (not `z`/`r` Base64), `size` (over 64 KB), `time` (before the launch, more than a day ahead), `hash` (`h` isn't `LT.Hash32(z)`; Put checks it), `exported`, `safe` (relaying a page a collector or the website holds), `full` |
 | `E.Store.Provisional(acct, store, n)` | whether this collector holds page `n` provisionally: its hash and where, `"inbox"` or `"provisional"` (the receipt took it); nil if not (also when the inbox has a page `n` from a disk) |
 | `E.Store.Confirm(acct, store, n, hash)` | a copy of page `n` from its author's disk has this hash: if it's the provisional one's, it's confirmed (the inbox page loses `p`; one the receipt took goes into `exported`); whether it was |
 | `E.Store.Drop(acct, store, ranges, where)` | drops those pages (ranges nil: all; where nil: mine, carry and inbox); the number dropped |
@@ -846,7 +920,10 @@ strings in it are the kept ones.
 | `E.Store.Collected()` | for the admin window: a row per friend's store a collector has anything of, counted as `/lefthy echoes` counts them (below), old ones too: `{ key, acct, store, name, yours, all, exported, disk, fresh, early, session, newest, arrived, old }`; new tables each call |
 | `E.Store.MineCounts()` | for the admin window: my own pages as the status counts them (`count`, `oldest`, `newest`, `packing`, `later`, `early`), the numbers of my key in `exported`, `bytes`, `cap`, `moved`, `safeTo` (a copy) |
 | `E.Store.Inbox()` | the inbox's bytes, the 4 MB note and the 8 MB cap |
-| `E.Store.ReceiptInfo()` | the exporter's receipt as the game loaded it: `{ at, upto (my store's), read (this session) }`, nil if none |
+| `E.Store.ReceiptInfo()` | the receipt as the game loaded it: `{ at, upto (my store's), read (this session) }`, nil if none |
+| `E.Store.Site(acct, store)` | what the website holds of that store (my receipt's `done` and what friends' receipts say, this session), as ranges; `""` if nothing is known |
+| `E.Store.SiteReceipt()` | my receipt's `done` (`{ ["acct.store"] = "ranges" }`, read only; empty until it's read) and its version (goes up at every reading): what Delivery tells friends (`ew`) |
+| `E.Store.SiteHolds(acct, store, ranges)` | a friend's receipt says the website holds these (`ew`): kept (at most 200 stores, 300 intervals each), my relayed copies dropped, and of mine the ones that went out from my disk; the number dropped |
 
 `E.Ranges` (strings like `"1-56,58"`: ascending, merged, from 1 to 999,999,999; never spelled out
 number by number): `Parse(ranges)` (a list `{ { 1, 56 }, { 58, 58 } }`; bad parts skipped),
@@ -962,18 +1039,19 @@ bytes, like every Beacon message.
 
 | Message | Format | What |
 |---|---|---|
-| `eh` hello | `B2;eh;<acct>;<store>;<proto>;<maxBytes>;<flags>` | proto 1, maxBytes 255. Flags: `c` collect, `r` relay, `s` share, `e` takes pages early (sent with `c` while the inbox isn't full: this build keeps them provisional), `a` an answer (none back). Without c, r and s: switched off. Later fields are ignored (room for later builds); older builds look for each letter on its own, so `e` changes nothing for them |
+| `eh` hello | `B2;eh;<acct>;<store>;<proto>;<maxBytes>;<flags>` | proto 1, maxBytes 255. Flags: `c` collect, `r` relay, `s` share, `e` takes pages early (sent with `c` while the inbox isn't full: this build keeps them provisional), `w` reads `ew`, `a` an answer (none back). Without c, r and s: switched off. Later fields are ignored (room for later builds); older builds look for each letter on its own, so `e` and `w` change nothing for them |
 | `es` holdings | `B2;es;<acct>.<store>:<ranges>/...` | pages I can serve (`1-56,58`); to a page's author, while I collect, the ones of theirs I hold provisionally too |
 | `ea` early | `B2;ea;<acct>.<store>:<ranges>/...` | my own pages not on my disk yet; only to a friend who collects and takes them early (`c` and `e`), only my own key. Older builds don't read the word, and get none |
 | `ed` safe | `B2;ed;<collector acct>;<collector store>;<acct>.<store>:<ranges>/...` | pages safe at that collector; passed on by everyone; only grows |
+| `ew` website | `B2;ew;<acct>.<store>:<ranges>/...` | what the website holds of the stores the friend has pages of, as my receipt says (What the website holds, below); only to a friend whose hello says `w` (older builds don't read the word, and get none); never passed on |
 | `eq` request | `B2;eq;<acct>;<store>;<n>;<offset>` | send me page n from byte offset; offset = its length: stop sending it |
 | `eb` page begins | `B2;eb;<x>;<acct>;<store>;<n>;<len>;<hash>;<t0>;<m>` | transfer x (1-99, the sender's), length, `LT.Hash32` of the Base64 text, start, mode (`z` or `r`: the receiver stores it as it is) |
 | `ep` part | `B2;ep;<x>;<offset>;<data>` | up to 240 bytes of the page's Base64 text (a substring of the stored string): 255 bytes in all |
 | `en` don't have | `B2;en;<acct>;<store>;<n>` | ask someone else |
 | `ex` / `ey` probe | `B2;ex;<size>;<padding>` / `B2;ey;<size>;<got>` | the probe (below) and its answer |
 
-Items of `es`, `ea` and `ed` are split over as many messages as they need (a long list of ranges in
-pieces); receivers merge them. Every message is read strictly (`D.Read`: fields, sizes, lowercase
+Items of `es`, `ea`, `ed` and `ew` are split over as many messages as they need (a long list of
+ranges in pieces); receivers merge them. Every message is read strictly (`D.Read`: fields, sizes, lowercase
 hex, Base64 characters; at most 300 intervals in a list, 40 items in a message). What I send of my
 saved table is checked the same way: a key that isn't two times 8 lowercase hex digits (a file
 edited by hand) stays out of my messages, and an entry of the wrong type is skipped.
@@ -1042,7 +1120,7 @@ edited by hand) stays out of my messages, and an entry of the wrong type is skip
     (Checks); one whose check showed another hash while the provisional page is still in the inbox
     isn't asked for again this session.
 - **A relay** asks for pages of its friends' accounts (not its own) that:
-  - no collector holds safely (`safe`),
+  - no collector holds safely (`safe`), nor the website (my receipt's `done`, friends' `ew`),
   - no online friend who collects holds (they'll be safe at its next session),
   - fewer than 2 online friends besides the author hold,
   - fit its cache (`E.Store.Fits`: 512 KB in all, 128 KB per author's store). Too big when it
@@ -1141,6 +1219,41 @@ edited by hand) stays out of my messages, and an entry of the wrong type is skip
   and `E.Store.Elsewhere` (numbers used twice). A page of mine I serve that moved (or went) stops:
   nothing more of it goes under its old number. A part of my page that was sent: `E.Store.WentOut`.
 
+### What the website holds (ew)
+
+A PC that uploads (the uploader sends the saved file to the website's server in the background)
+has the server's receipt: what the site holds of every friend's store (Pages and storage: The
+receipt). Its client tells friends, so a friend without the uploader drops those pages too.
+
+- **Who and to whom:** a client that read a receipt this session (an uploader's, or a collector's
+  exporter's), to each verified friend whose hello says `w` (this build and later). An older build's
+  hello has no `w`: it gets none.
+- **What:** of each store in my receipt's `done` that the friend offers (their holdings, `es`), the
+  part they hold; while I neither relay nor collect (then nobody sends me holdings), all of their
+  own store's. Nothing of a store they have nothing of, so what goes is bounded by what they hold.
+- **When:** like the other summaries: at most every 60 s to a friend, only what they haven't heard
+  yet (they keep it for their session), worked out only after my receipt (a new reading) or their
+  holdings changed, else nothing is looked at; all of it again when they (re)start (a hello without
+  `a`) or my settings change. It waits its turn in `out` as a summary (Budget), within Beacon's and
+  Echoes' rates.
+- **Received** (`E.Store.SiteHolds`, of accounts I take only): treated like a collector's summary
+  for dropping: my relayed copies of those pages go, and my own pages that went out from my disk
+  (`o` 1, or none). Never my own that never went out (`o` 0) or went only early (`o` 2): neither can
+  have reached the site through a friend from my disk (the site counts no early copies), so the
+  site's page with that number is another page, and nothing moves for it either (my own upload, or
+  a collector's summary, settles it). Never the inbox. Kept for the session (relays don't fetch
+  those pages again); never passed on: only a friend's own receipt travels, one step.
+- **No hashes:** the receipt names numbers, not hashes (the server keeps every version of a number
+  used twice, and says only that it has one), so `ew` can't carry the site's hashes either. A copy
+  with another hash than the site's is protected the way a collector's summary has always protected
+  it: by the author's `o`. Relayed copies go on numbers, as on `ed`: a relay only ever holds copies
+  of pages from their author's disk, and the author keeps theirs unless it went out. The case that
+  stays (a page went out from one computer, while a second one with the same folder had uploaded
+  another page with its number) is the one `ed` has always had (numbers used twice: Left over).
+- **Older builds:** Beacon hands every `B2;e...` word to Delivery (within its 400 a minute from one
+  friend), and Delivery reads every message strictly by its word: one it doesn't know (`ew` in a
+  build before it) is dropped unread, nothing changes. No existing word changed.
+
 ### Budget (never in the way)
 
 - Everything goes through Beacon's low-priority queue (`B.QueueLow`), and only when nothing but
@@ -1149,8 +1262,9 @@ edited by hand) stays out of my messages, and an entry of the wrong type is skip
 - At most 3 of mine waiting there, and one handed over per Echoes tick (so two never go out in the
   same moment); never more than 3 in any second in all, nor 2 to one friend (counted when they
   actually went, the waiting ones included; with the tick that's about 2.4 and 1.6 a second).
-- **Summaries** (`es`, `ea`, `ed`) are worked out once per change of the pages or of what's safe
-  (`D.PagesChanged`, the safety net every 5 minutes), the same for every friend: the ranges written
+- **Summaries** (`es`, `ea`, `ed`; `ew` goes per friend: What the website holds) are worked out
+  once per change of the pages or of what's safe (`D.PagesChanged`, the safety net every 5
+  minutes), the same for every friend: the ranges written
   and the messages packed once (only an author's own pages I hold provisionally are added for
   them). A friend is looked at again only after such a change or when their full offer is due:
   while nothing changes, nothing is worked out. A change that leaves a summary as it was (a page
