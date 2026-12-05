@@ -719,5 +719,8 @@ ns.CHANGELOG = {
 	{ id = 237, module = "tweaks",
 		en = { "Hide the experience bar", "New option in Misc Tweaks (off by default): keeps the experience and reputation bars hidden all the time, also while you play. /lefthy tweaks xpbar on|off." },
 		de = { "Erfahrungsleiste ausblenden", "Neue Option in Misc Tweaks (standardmäßig aus): hält die Erfahrungs- und Rufleisten dauerhaft ausgeblendet, auch während du spielst. /lefthy tweaks xpbar on|off." } },
+	{ id = 238, module = "echoes",
+		en = { "Echoes: the site's receipt for all", "Recordings the website already has are dropped from your saved data, also without collecting, and friends are told so they drop their copies too." },
+		de = { "Echoes: Website-Quittung für alle", "Aufnahmen, die die Website schon hat, werden aus deinen gespeicherten Daten entfernt, auch ohne Sammeln, und Freunde erfahren es, damit sie ihre Kopien auch entfernen." } },
 	-- New entries go here, at the end.
 }
