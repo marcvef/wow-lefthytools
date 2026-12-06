@@ -2471,6 +2471,19 @@ L["Click: runs it. The answer comes in the chat."] =
 L["Click: opens the chat box with it; type the rest and press Enter."] =
 	"Klick: öffnet die Chat-Box damit; tipp den Rest und drück Enter."
 
+-- Warn list (Modules/Tweaks/WarnList.lua)
+L["Warn list"] = "Warnliste"
+L["Players you put on the list get a warning in chat when they join your group (once for each group) and a note in their tooltip. The list belongs to your account, every character uses it, and nobody else sees it. Add the player you target, or someone from your group, in the list's window."] =
+	"Spieler auf der Liste lösen eine Warnung im Chat aus, wenn sie deiner Gruppe beitreten (einmal pro Gruppe), und bekommen eine Notiz im Tooltip. Die Liste gehört zu deinem Account, alle Charaktere nutzen sie, und niemand sonst sieht sie. Füge den Spieler hinzu, den du anvisierst, oder jemanden aus deiner Gruppe, im Fenster der Liste."
+L["Show the warn list"] = "Warnliste anzeigen"
+L["Everyone on the list, each with a button to take them off. /lefthy tweaks warnlist does the same."] =
+	"Alle auf der Liste, jeder mit einem Button zum Entfernen. /lefthy tweaks warnlist macht dasselbe."
+L["On your warn list"] = "Auf deiner Warnliste"
+L["Nobody is on the list yet."] = "Noch niemand auf der Liste."
+L["Add target"] = "Ziel hinzufügen"
+L["Nobody else in your group."] = "Sonst niemand in deiner Gruppe."
+L["Add from your group"] = "Aus der Gruppe hinzufügen"
+
 -- Flight points on zone maps (Modules/Tweaks/FlightPoints.lua)
 L["Flight points on zone maps"] =
 	"Flugpunkte auf Zonenkarten"

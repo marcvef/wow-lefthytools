@@ -1121,3 +1121,95 @@ do
 	check(button:IsShown(), "back to mouse and keyboard: there again")
 	bag:Hide()
 end
+
+section("Misc Tweaks: the warn list")
+do
+	local WL = ns.WarnList
+	local list = function() return LefthyToolsDB.warnList end
+	check(LefthyToolsDB.settings.tweaks.warnList == true and not list() or #list() == 0, "on by default, nobody on the list")
+	-- Adding: the target (a player), a name, with notes; a note keeps its capitals.
+	STATE.target, STATE.targetName, STATE.targetGUID = true, "Griefer", "Player-1-77"
+	MOBS.target = { name = "Griefer", guid = "Player-1-77", player = true }
+	local mark = #PRINTED + 1
+	lefthy("tweaks warn Left me to die")
+	check(#list() == 1 and list()[1].name == "Griefer" and list()[1].guid == "Player-1-77" and list()[1].note == "Left me to die",
+		"/lefthy tweaks warn adds the target with a note, got " .. tostring(list() and list()[1] and list()[1].note))
+	lefthy("tweaks warnadd Ninjalooter Took the Need roll")
+	check(#list() == 2 and list()[2].name == "Ninjalooter" and not list()[2].guid and list()[2].note == "Took the Need roll", "a name by hand")
+	lefthy("tweaks warn")
+	check(#list() == 2, "the same player again: not twice")
+	MOBS.target, STATE.target = nil, false
+	mark = #PRINTED + 1
+	lefthy("tweaks warn")
+	check(#list() == 2 and printedSince(mark):find("target another player", 1, true), "no player targeted: it says so")
+
+	-- The group: a listed player joins -> one warning; the one by name gets his guid learned.
+	GROUP = "party"
+	PARTY.party1 = { name = "Annabelle", guid = "Player-1-31" }
+	mark = #PRINTED + 1
+	Fire("GROUP_ROSTER_UPDATE")
+	Advance(1.5)
+	check(not printedSince(mark):find("warn list", 1, true), "an unlisted player joins: no warning")
+	PARTY.party2 = { name = "Griefer", guid = "Player-1-77" }
+	PARTY.party3 = { name = "Ninjalooter", guid = "Player-1-88" }
+	Fire("GROUP_ROSTER_UPDATE")
+	Advance(1.5)
+	local said = printedSince(mark)
+	check(said:find("Griefer is on your warn list (Left me to die)", 1, true) and said:find("Ninjalooter is on your warn list", 1, true),
+		"listed players join: a warning each, with the note, got: " .. said)
+	check(list()[2].guid == "Player-1-88", "the guid of the one added by name is learned")
+	mark = #PRINTED + 1
+	Fire("GROUP_ROSTER_UPDATE")
+	Advance(1.5)
+	check(not printedSince(mark):find("warn list", 1, true), "once per person per group")
+	-- Leaving the group and joining another: warned again. A rename still matches by guid.
+	PARTY.party2, PARTY.party3, GROUP = nil, nil, "none"
+	Fire("GROUP_ROSTER_UPDATE")
+	Advance(1.5)
+	GROUP, PARTY.party1 = "party", { name = "Griefer2", guid = "Player-1-77" }
+	mark = #PRINTED + 1
+	Fire("GROUP_ROSTER_UPDATE")
+	Advance(1.5)
+	check(printedSince(mark):find("Griefer is on your warn list", 1, true), "a new group warns again; matched by guid after a rename")
+
+	-- The tooltip note: by guid; nobody else gets one.
+	local function hover(guid)
+		TOOLTIP = { lines = {} }
+		for _, call in ipairs(TOOLTIP_POSTCALLS) do
+			if call[1] == Enum.TooltipDataType.Unit then call[2](GameTooltip, { type = call[1], guid = guid }) end
+		end
+		return table.concat(TOOLTIP.lines, "\n")
+	end
+	check(hover("Player-1-77"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):find("On your warn list (Left me to die)", 1, true), "hovering a listed player: a note in the tooltip")
+	check(hover("Player-1-31") == "", "hovering anyone else: nothing")
+
+	-- The window: the list, a button to take each one off.
+	WL.Show()
+	check(#WL.Entries() == 2 and #LefthyToolsWarnListFrame.shown == 2, "the window lists both")
+	local rows = LefthyToolsWarnListFrame.Content
+	WL.Remove(list()[1])
+	check(#list() == 1 and #LefthyToolsWarnListFrame.shown == 1 and hover("Player-1-77") == "", "Remove: off the list, no more note")
+	lefthy("tweaks warnremove ninjalooter")
+	check(#list() == 0, "/lefthy tweaks warnremove, any capitals")
+	LefthyToolsWarnListFrame:Hide()
+
+	-- Never shared, never lost: a reset of Misc Tweaks leaves the list alone; off warns nobody.
+	WL.Add("Griefer", "Player-1-77")
+	LT:ResetModuleSettings(LT:GetModule("tweaks"))
+	check(#list() == 1, "resetting Misc Tweaks keeps the list")
+	lefthy("tweaks warnings off")
+	Advance(0.1)
+	PARTY.party1 = { name = "Griefer", guid = "Player-1-77" }
+	GROUP = "party"
+	mark = #PRINTED + 1
+	Fire("GROUP_ROSTER_UPDATE")
+	Advance(1.5)
+	check(not printedSince(mark):find("warn list", 1, true) and hover("Player-1-77") == "", "switched off: no warning, no tooltip note")
+	lefthy("tweaks warnings on")
+	Advance(1.5)
+	check(printedSince(mark):find("Griefer is on your warn list", 1, true), "switched on in a group: warns")
+	WL.RemoveByName("Griefer")
+	GROUP, PARTY.party1 = "none", nil
+	Fire("GROUP_ROSTER_UPDATE")
+	Advance(1.5)
+end

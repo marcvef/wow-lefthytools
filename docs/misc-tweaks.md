@@ -10,7 +10,7 @@ and the tweak's setting on) with what's active, and runs on the next frame via `
 All tweaks default to on, except `retailFrames` and `hideXpBar`. The other files, in load order: `Bags.lua`
 (`movableBags`, `gamepadBagSort`), `GamepadBags.lua` (`gamepadBags`), `QuestAnnounce.lua`, `ComboPoints.lua`, `Aggro.lua`,
 `RetailFrames.lua`, `XpBar.lua`, `ForeverQuests.lua`, `AFK.lua`, `FlightTime.lua` and `Flight.lua`, `LevelUp.lua` and
-`LevelUpWindow.lua`, `QuestMap.lua`, `FlightPoints.lua`.
+`LevelUpWindow.lua`, `QuestMap.lua`, `FlightPoints.lua`, `WarnList.lua`.
 
 ## statusText: always show health and power values
 
@@ -787,3 +787,26 @@ on continent maps too; before a flight master nothing or every point faded, so t
 - **Cost:** nothing while the map is closed (only `TAXIMAP_OPENED` is listened to, and handled on the next
   frame); a draw when it opens or shows another map, placed again on zoom; `TAXI_NODE_STATUS_CHANGED` only while
   it's open.
+
+## warnList: a warn list of players (WarnList.lua)
+
+The rules: a warning only when a listed player **joins the
+group** (no "nearby" warning), a note in their **tooltip**, the list **viewable and deletable** in a window,
+**never shared** (nothing in Beacon, Chronicle or Echoes reads it) and kept **per account**.
+
+- **Storage:** `LefthyToolsDB.warnList`, an array of `{ name, guid, note, at }`. Not in the module's
+  settings table: `LT:ResetModuleSettings` wipes those tables. A name typed by hand has no guid; the first
+  time that player is seen (group scan, tooltip) the guid is kept, so a renamed or transferred character
+  still matches. Matching: guid, else the full name (`GetUnitName`, with Forever's surname), else the first
+  name. Secret values never match.
+- **Warning:** `GROUP_ROSTER_UPDATE` (registered only while the tweak is on) sets a flag; one timer a
+  second later (`SCAN_DELAY`: names arrive after the event) scans `party1-4` / `raid1-40` and prints a chat
+  line per listed player not yet warned about (`warned[entry]`, cleared when you leave the group; a
+  `/reload` inside a group warns again once). Leaving the tweak off warns nothing.
+- **Tooltip:** a `TooltipDataProcessor` post-call for units adds a red line with the note on `GameTooltip`
+  (guid from the data, else from `tooltip:GetUnit()`): two table lookups.
+- **Adding:** `/lefthy tweaks warn [note]` (target), `warnadd Name [note]`, the window's *Add target* and
+  *Add from your group*; `warnremove Name` and the window's *Remove*; `warnlist` opens the window (also the
+  settings button). Viewing and editing work with the tweak off.
+- Not yet checked in game: the post-call's `info.guid` on unit
+  tooltips, the timing of names after a join, the window's picker.

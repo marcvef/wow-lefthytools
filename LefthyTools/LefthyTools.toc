@@ -55,6 +55,7 @@ Modules\Tweaks\LevelUp.lua
 Modules\Tweaks\LevelUpWindow.lua
 Modules\Tweaks\QuestMap.lua
 Modules\Tweaks\FlightPoints.lua
+Modules\Tweaks\WarnList.lua
 
 Modules\Beacon\Beacon.lua
 Modules\Beacon\Protocol.lua

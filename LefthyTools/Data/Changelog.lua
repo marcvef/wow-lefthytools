@@ -728,5 +728,8 @@ ns.CHANGELOG = {
 	{ id = 240, module = "chronicle",
 		en = { "Mail recipients complete", "Type the first letters of a name in the mail's To box and Chronicle completes it with a character from your journal, yours or a friend's. Tab or Enter keeps it; option in Chronicle's settings." },
 		de = { "Post-Empfänger vervollständigen", "Tippe die ersten Buchstaben eines Namens im An-Feld der Post, und Chronicle vervollständigt ihn mit einem Charakter aus deinem Journal, deinem eigenen oder dem eines Freundes. Tab oder Enter übernimmt ihn; Option in den Chronicle-Einstellungen." } },
+	{ id = 241, module = "tweaks",
+		en = { "Warn list", "Put players on a warn list: you get a chat warning when one joins your group, and a note in their tooltip. The list is yours (all your characters, never shared); see and edit it in Misc Tweaks' settings or with /lefthy tweaks warnlist." },
+		de = { "Warnliste", "Setze Spieler auf eine Warnliste: Du bekommst eine Warnung im Chat, wenn einer deiner Gruppe beitritt, und eine Notiz in seinem Tooltip. Die Liste gehört dir (alle deine Charaktere, wird nie geteilt); du siehst und bearbeitest sie in den Misc-Tweaks-Einstellungen oder mit /lefthy tweaks warnlist." } },
 	-- New entries go here, at the end.
 }

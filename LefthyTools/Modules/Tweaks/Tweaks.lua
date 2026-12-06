@@ -45,6 +45,7 @@ local M = LT:NewModule("tweaks", {
 		levelUps = {},         -- "Name-" -> the last level-up's gains (the preview shows them)
 		cinematicFlights = true, -- Flight.lua
 		flightPointMap = true, -- FlightPoints.lua: flight points on zone maps, whether you have them
+		warnList = true,       -- WarnList.lua: a warning when a listed player joins the group, a note in their tooltip (the list: LefthyToolsDB.warnList)
 		flightPointsKnown = {}, -- "Name-" -> { nodes = { [nodeID] = true }, checked = { [continent] = true } }
 		flightPointsCheck = {}, -- FlightPoints.lua: the last check of the game's map data at a flight master
 		flightFriends = true,  -- Beacon friends in the top bar
@@ -278,6 +279,8 @@ local TWEAKS = {
 		apply = function(on) ns.ApplyCinematicFlights(on) end }, -- Flight.lua
 	{ key = "flightPointMap", command = "flightpoints", label = "Flight points on zone maps",
 		apply = function(on) ns.ApplyFlightPointMap(on) end }, -- FlightPoints.lua
+	{ key = "warnList", command = "warnings", label = "Warn list",
+		apply = function(on) ns.ApplyWarnList(on) end }, -- WarnList.lua
 }
 
 ---------------------------------------------------------------------------
@@ -501,6 +504,11 @@ function M:BuildOptions(o)
 		L["While you're AFK the interface disappears and a panel shows your character, how long you've been away, whispers, friends' news and which friends are online. Moving, combat, a ready check or a click brings everything back."])
 	o:Checkbox("afkSpin", L["Circle the camera"],
 		L["The camera slowly circles your character while the AFK screen is up."])
+	o:Header(L["Warn list"])
+	o:Checkbox("warnList", L["Warn list"],
+		L["Players you put on the list get a warning in chat when they join your group (once for each group) and a note in their tooltip. The list belongs to your account, every character uses it, and nobody else sees it. Add the player you target, or someone from your group, in the list's window."])
+	o:Button(L["Show the warn list"], L["Open"], function() ns.WarnList.Show() end,
+		L["Everyone on the list, each with a button to take them off. /lefthy tweaks warnlist does the same."])
 	o:Header(L["Flights"])
 	o:Checkbox("flightPointMap", L["Flight points on zone maps"],
 		L["Your faction's flight points show on zone maps as a flight master icon: plain if you have it, on a gold glow if you haven't discovered it yet, faded while that isn't known; hover one for its name. LefthyTools learns which ones you have when you talk to any flight master."])
@@ -519,6 +527,7 @@ end
 
 function M:OnSlashCommand(msg)
 	local cmd, arg = strsplit(" ", strtrim(msg or ""):lower(), 2)
+	local _, rawArg = strsplit(" ", strtrim(msg or ""), 2) -- (a note keeps its capitals)
 	if cmd == "" then
 		LT:OpenSettings(self)
 	elseif cmd == "resetbags" then
@@ -540,6 +549,19 @@ function M:OnSlashCommand(msg)
 		else
 			self:Print(L["/lefthy tweaks padsymbols xbox | playstation | default (now: %s)"]:format(tostring(self.db.gamepadSymbols)))
 		end
+	elseif cmd == "warnlist" then
+		ns.WarnList.Show()
+	elseif cmd == "warn" then -- the target, with a note
+		local entry, why = ns.WarnList.AddTarget(rawArg)
+		self:Print(entry and ("%s is on the warn list."):format(entry.name)
+			or (why == "target" and "target another player first." or "that didn't work."))
+	elseif cmd == "warnadd" then -- a name typed by hand: /lefthy tweaks warnadd Name [note]
+		local name, note = strsplit(" ", rawArg or "", 2)
+		local entry = ns.WarnList.Add(name, nil, note)
+		self:Print(entry and ("%s is on the warn list."):format(entry.name) or "/lefthy tweaks warnadd Name [note]")
+	elseif cmd == "warnremove" then
+		local entry = ns.WarnList.RemoveByName(strtrim(rawArg or ""))
+		self:Print(entry and ("%s is off the warn list."):format(entry.name) or "nobody of that name is on the warn list.")
 	elseif cmd == "levelup" and arg == "test" then
 		ns.LevelUp.Preview()
 	elseif cmd == "flightinfo" then
@@ -570,13 +592,14 @@ function M:OnSlashCommand(msg)
 		end
 		self:Print("/lefthy tweaks - open settings")
 		self:Print("/lefthy tweaks status - list tweaks")
-		self:Print("/lefthy tweaks statustext | bags | bagsort | padbags | mousebags | lootrolls | quests | newquests | combo | combocolors | aggro | retailframes | xpbar | questmap | afk | levelup | flights | flightpoints [on|off] - switch a tweak")
+		self:Print("/lefthy tweaks statustext | bags | bagsort | padbags | mousebags | lootrolls | quests | newquests | combo | combocolors | aggro | retailframes | xpbar | questmap | afk | levelup | flights | flightpoints | warnings [on|off] - switch a tweak")
 		self:Print("/levelup (or /lefthy tweaks levelup test) - show the level-up window for your current level")
 		self:Print("/lefthy tweaks resetbags - move all bags back to Blizzard's spot")
 		self:Print("/lefthy tweaks resetloot - move the loot roll window back to Blizzard's spot")
 		self:Print("/lefthy tweaks combopos - preview the combo point dots on nameplates (no mob needed)")
 		self:Print("/lefthy tweaks aggrotest - examples of who has aggro on the enemy nameplates you see")
 		self:Print("/lefthy tweaks rolecheck - start a role check (group leader or assistant)")
+		self:Print("/lefthy tweaks warnlist - the warn list's window; warn [note] adds your target, warnadd Name [note] a name, warnremove Name takes one off")
 		self:Print("/lefthy tweaks flightinfo - flight points on the open map (or where you are): which you know, what the game says")
 	end
 end

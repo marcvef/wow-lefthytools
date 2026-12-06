@@ -49,6 +49,7 @@ LefthyTools/                 the addon (copied or junctioned into Interface\AddO
   Modules/Tweaks/LevelUp.lua  level-up window (a tweak): what a level brings (stat gains, trainer spells, talents, class quests), when it shows
   Modules/Tweaks/LevelUpWindow.lua  the level-up window itself: drawing, count-ups, pin, arrows
   Modules/Tweaks/QuestMap.lua  quests on continent and world maps: icons and areas (Core/MapOverlay.lua)
+  Modules/Tweaks/WarnList.lua      warn list of players: warning on group join, tooltip note, the list window
   Modules/Tweaks/FlightPoints.lua  flight points not discovered yet, on zone and continent maps (Core/MapOverlay.lua)
   Data/Changelog.lua         what's new: one entry per player-visible change, English and German
   Data/ForeverQuests.lua     generated list of those quests (tools/update-forever-quests.ps1)
