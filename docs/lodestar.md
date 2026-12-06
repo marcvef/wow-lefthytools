@@ -41,6 +41,9 @@ load in doesn't matter for the table.
   `game_event_quest`, `game_event_creature`/`_gameobject`: the holidays' quests, who stands only then),
   `creature_template`'s `MinLevel`/`MaxLevel` (the mobs' levels), `UnitFlags`/`ExtraFlags` (triggers) and
   `quest_template.Type` (elite, dungeon, raid).
+- **EG Link is read over all its builds** up to the client's (oldest first, the newest record of a quest or NPC winning; the
+  quests an NPC offers or takes and players' turn-in records are put together): a build's files hold only what's been
+  played since it came out, so the newest alone misses quests seen earlier (Shroud of the Winter Wilds).
 - **Forever's new quests: EG Link** (`github.com/JIVESCORP/eg-link-output-wowf`, CC BY 4.0: "Data
   from Efficient Games (https://efficient.games), licensed under CC BY 4.0"): `quests.enUS`
   (title, levels, race mask, zone, `nextQuestId`, `startItemId`), `npcs` (who offers and takes each

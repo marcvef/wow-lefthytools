@@ -178,24 +178,45 @@ async function eglink(build, ref, cache) {
   }
   const base = `https://raw.githubusercontent.com/${EG_REPO}/${ref}/data/`;
   const index = JSON.parse(await cached(cache, `eglink-${ref}-index.json`, base + "index.json"));
-  // The build's own folder, else the newest build before it with quests.
-  const builds = Object.keys(index.products.wowf || {}).filter((b) => index.products.wowf[b]["quests.enUS"]);
+  // Every build up to this one, oldest first: a quest or NPC players met in an earlier build is still
+  // Forever's, and the newest build's files hold only what was played since it came out.
   const key = (v) => v.split(".").map((n) => n.padStart(8, "0")).join(".");
-  const use = builds.includes(build) ? build : builds.filter((b) => key(b) <= key(build)).sort((a, b) => (key(a) < key(b) ? 1 : -1))[0];
-  if (!use) throw new Error(`EG Link has no quests for ${build}`);
-  const get = async (name) => {
-    if (!index.products.wowf[use][name]) return null;
-    return JSON.parse(await cached(cache, `eglink-${ref}-${use}-${name}.json`, `${base}wowf/${use}/${name}.json`));
+  const have = Object.keys(index.products.wowf || {}).filter((b) => index.products.wowf[b]["quests.enUS"] && key(b) <= key(build))
+    .sort((x, y) => (key(x) < key(y) ? -1 : 1));
+  if (!have.length) throw new Error(`EG Link has no quests for ${build}`);
+  const use = have[have.length - 1];
+  // One dataset over all those builds: the records of each top-level map in `fields`, the newest build's
+  // record winning; the quests an NPC offers or takes are put together, and older positions stay when
+  // the newest has none.
+  const get = async (name, fields) => {
+    const out = {};
+    for (const b of have) {
+      if (!index.products.wowf[b][name]) continue;
+      const file = JSON.parse(await cached(cache, `eglink-${ref}-${b}-${name}.json`, `${base}wowf/${b}/${name}.json`));
+      for (const field of fields) {
+        const into = out[field] || (out[field] = {});
+        for (const [id, rec] of Object.entries(file[field] || {})) {
+          const old = into[id];
+          if (Array.isArray(old) && Array.isArray(rec)) { into[id] = old.concat(rec); continue; } // players' records: all of them
+          if (!old || typeof rec !== "object" || Array.isArray(rec)) { into[id] = rec; continue; }
+          const merged = Object.assign({}, old, rec);
+          for (const k of ["offers", "takes"]) if (old[k] || rec[k]) merged[k] = Object.assign({}, old[k], rec[k]);
+          if (old.positions && old.positions.length && !(rec.positions && rec.positions.length)) merged.positions = old.positions;
+          into[id] = merged;
+        }
+      }
+    }
+    return out;
   };
   return {
     ref, build: use,
-    quests: (await get("quests.enUS")).quests,
-    npcs: (await get("npcs")) || {},
-    prerequisites: ((await get("quest_prerequisites")) || {}).quests || {},
-    loot: ((await get("loot")) || {}).sources || {},
-    creatures: ((await get("creatures")) || {}).creatures || {},
-    turnIns: ((await get("turn_ins")) || {}).quests || {},
-    objects: ((await get("object_details.enUS")) || {}).objects || {},
+    quests: (await get("quests.enUS", ["quests"])).quests || {},
+    npcs: await get("npcs", ["npcs", "objects", "approached", "hidden"]),
+    prerequisites: (await get("quest_prerequisites", ["quests"])).quests || {},
+    loot: (await get("loot", ["sources"])).sources || {},
+    creatures: (await get("creatures", ["creatures"])).creatures || {},
+    turnIns: (await get("turn_ins", ["quests"])).quests || {},
+    objects: (await get("object_details.enUS", ["objects"])).objects || {},
   };
 }
 

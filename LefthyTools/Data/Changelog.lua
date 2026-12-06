@@ -722,5 +722,8 @@ ns.CHANGELOG = {
 	{ id = 238, module = "echoes",
 		en = { "Echoes: the site's receipt for all", "Recordings the website already has are dropped from your saved data, also without collecting, and friends are told so they drop their copies too." },
 		de = { "Echoes: Website-Quittung für alle", "Aufnahmen, die die Website schon hat, werden aus deinen gespeicherten Daten entfernt, auch ohne Sammeln, und Freunde erfahren es, damit sie ihre Kopien auch entfernen." } },
+	{ id = 239, module = "lodestar",
+		en = { "Lodestar: more new quests", "About 500 more of WoW: Forever's new quests are in the quest data now (for example Shroud of the Winter Wilds), with their givers, steps and chains." },
+		de = { "Lodestar: mehr neue Quests", "Rund 500 weitere neue Quests von WoW: Forever sind jetzt in den Questdaten (zum Beispiel Shroud of the Winter Wilds), mit Questgebern, Schritten und Questreihen." } },
 	-- New entries go here, at the end.
 }
