@@ -2462,3 +2462,42 @@ do
 	C.NewsChanged()
 	Advance(1) -- (whole seconds in all: the later files tick as before)
 end
+
+-- Mail recipients: typing completes a character Chronicle knows (MailNames.lua).
+section("Chronicle: mail recipient completion")
+do
+	local box, MN, MM = SendMailNameEditBox, CH.MailNames, LT:GetModule("chronicle")
+	local realChars = CH.Characters
+	CH.Characters = function()
+		return { { name = "Anna Brook" }, { name = "Annabel Lee", partial = true }, { name = "Me Myself", current = true },
+			{ name = "Bob Stone" }, { name = "annika Roe" } }
+	end
+	local function type_(text) -- (what the player types: the box's script with userInput set)
+		box._text = text
+		box._scripts.OnTextChanged(box, true)
+	end
+	box._text = ""
+	box._scripts.OnEditFocusGained(box)
+	type_("a")
+	check(box:GetText() == "Anna Brook" and box._highlighted, "one letter: the first match, the rest selected, got " .. tostring(box:GetText()))
+	type_("An") -- (the next letter replaced the selected rest)
+	check(box:GetText() == "Anna Brook", "more letters: still Anna, got " .. tostring(box:GetText()))
+	type_("anni")
+	check(box:GetText() == "annika Roe", "'anni' completes annika Roe, got " .. tostring(box:GetText()))
+	type_("ann") -- backspace: no completion
+	check(box:GetText() == "ann", "deleting never completes, got " .. tostring(box:GetText()))
+	type_("m")
+	check(box:GetText() == "m", "the one I play and partial names are left out: nothing for 'm'")
+	type_("")
+	type_("b")
+	check(box:GetText() == "Bob Stone", "Bob, got " .. tostring(box:GetText()))
+	box:SetText("An") -- (Beacon's fill or ours: not typed)
+	check(box:GetText() == "An", "not typed by the player: left alone")
+	MM.db.mailNames = false
+	type_("")
+	type_("b")
+	check(box:GetText() == "b", "switched off: nothing completed")
+	MM.db.mailNames = true
+	CH.Characters = realChars
+	box:SetText("")
+end

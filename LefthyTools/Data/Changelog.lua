@@ -725,5 +725,8 @@ ns.CHANGELOG = {
 	{ id = 239, module = "lodestar",
 		en = { "Lodestar: more new quests", "About 500 more of WoW: Forever's new quests are in the quest data now (for example Shroud of the Winter Wilds), with their givers, steps and chains." },
 		de = { "Lodestar: mehr neue Quests", "Rund 500 weitere neue Quests von WoW: Forever sind jetzt in den Questdaten (zum Beispiel Shroud of the Winter Wilds), mit Questgebern, Schritten und Questreihen." } },
+	{ id = 240, module = "chronicle",
+		en = { "Mail recipients complete", "Type the first letters of a name in the mail's To box and Chronicle completes it with a character from your journal, yours or a friend's. Tab or Enter keeps it; option in Chronicle's settings." },
+		de = { "Post-Empfänger vervollständigen", "Tippe die ersten Buchstaben eines Namens im An-Feld der Post, und Chronicle vervollständigt ihn mit einem Charakter aus deinem Journal, deinem eigenen oder dem eines Freundes. Tab oder Enter übernimmt ihn; Option in den Chronicle-Einstellungen." } },
 	-- New entries go here, at the end.
 }

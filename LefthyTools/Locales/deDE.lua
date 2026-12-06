@@ -1161,6 +1161,8 @@ L["Craftable by: %s"] = "Herstellbar von: %s"
 L["+%d more"] = "+%d weitere"
 L["Reagents: %s"] = "Reagenzien: %s"
 L["Who can craft it, in item tooltips"] = "Wer es herstellen kann, im Item-Tooltip"
+L["Complete mail recipients"] = "Post-Empfänger vervollständigen"
+L["Typing the first letters of a name in the mail's To box completes it with a character from your journal: yours and your friends'."] = "Wenn du die ersten Buchstaben eines Namens im An-Feld der Post tippst, wird er mit einem Charakter aus deinem Journal vervollständigt: deinen und denen deiner Freunde."
 L["An item's tooltip says which of your characters and friends know a recipe for it, best skill first, from the journal's Professions tab. Hold Shift for its reagents."] =
 	"Der Tooltip eines Items zeigt, welche deiner Charaktere und Freunde ein Rezept dafür kennen, der höchste Skill zuerst, aus dem Berufe-Tab des Tagebuchs. Halte Shift für die Reagenzien."
 L["ilvl %d"] = "ilvl %d"

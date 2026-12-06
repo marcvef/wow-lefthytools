@@ -95,6 +95,7 @@ Modules\Chronicle\Graphs.lua
 Modules\Chronicle\Compare.lua
 Modules\Chronicle\Professions.lua
 Modules\Chronicle\CraftedBy.lua
+Modules\Chronicle\MailNames.lua
 Modules\Chronicle\Window.lua
 Modules\Chronicle\MinimapButton.lua
 

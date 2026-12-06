@@ -376,6 +376,8 @@ version they have), or once they play it with an up-to-date LefthyTools.
   links) says who of your characters and friends knows a recipe for it, with their profession and
   skill, best first: "Craftable by: Anna (Tailoring 152), ... +2 more". Hold Shift for the recipe's
   reagents.
+- **Mail recipients:** type the first letters of a name in the mail's To box and the name of a
+  character from your journal (yours or a friend's) is filled in; Tab or Enter keeps it.
 - **Crafting margins** are WhyPoor?'s **Crafting** tab now (see WhyPoor?); `/chronicle margins` opens it.
 - **While you were away:** a minute after you log in, a chat line per friend with what they did
   since you last played. Once a week, **last week's leaderboard** in chat.

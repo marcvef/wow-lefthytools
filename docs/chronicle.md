@@ -385,6 +385,15 @@ fill what's in sight, once per bunch; an `OnUpdate` exists only while a search o
 
 Nothing is protected, so it all works in a fight; no Blizzard menu is opened (gamepad mode).
 
+## Mail recipients (MailNames.lua)
+
+Setting `mailNames` (on): `SendMailNameEditBox` is hooked (`HookScript`, when the box exists or at
+`MAIL_SHOW`). When the player types (`userInput`, never our own or Beacon's `SetText`) and the text grew,
+the first character from `C.Characters()` whose name starts with it (case-insensitive; mine first, not
+the one I play, no partial names) completes it: their letters stay, the rest is selected, so Tab or
+Enter keeps it and the next key replaces it. The list is made when the box gets focus; nothing runs idle.
+The names are the full names without a realm, which is what a mail takes.
+
 ## Who can craft it, in item tooltips (CraftedBy.lua)
 
 Setting `craftTooltip` (on): a `TooltipDataProcessor` post-call on items (through `LT.Guard`) adds
