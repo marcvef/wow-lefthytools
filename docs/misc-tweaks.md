@@ -808,5 +808,10 @@ group** (no "nearby" warning), a note in their **tooltip**, the list **viewable 
 - **Adding:** `/lefthy tweaks warn [note]` (target), `warnadd Name [note]`, the window's *Add target* and
   *Add from your group*; `warnremove Name` and the window's *Remove*; `warnlist` opens the window (also the
   settings button). Viewing and editing work with the tweak off.
+- **Window:** a name box, a note box and *Add* at the top (Enter in either adds; a name typed has no
+  guid). The tooltip reads the unit's names even when the data has a guid (a typed name has no guid yet).
+- **Minimap button:** setting `warnListButton` (off by default), a `LT.Window.MinimapButton`: click toggles
+  the window, right-click opens the settings; `ns.ApplyWarnListButton` runs on enable, disable and any
+  setting change.
 - Not yet checked in game: the post-call's `info.guid` on unit
   tooltips, the timing of names after a join, the window's picker.

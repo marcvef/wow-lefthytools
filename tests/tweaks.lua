@@ -1184,7 +1184,26 @@ do
 	check(hover("Player-1-31") == "", "hovering anyone else: nothing")
 
 	-- The window: the list, a button to take each one off.
+	-- A typed name (no guid yet) is found in the tooltip by the unit's name even though the data has a guid.
+	do
+		WL.Add("Typedname")
+		MOBS.mouseover = { name = "Typedname", guid = "Player-1-99", player = true }
+		STATE.mouseover = true
+		GameTooltip.GetUnit = function() return "Typedname", "mouseover" end
+		local text = hover("Player-1-99"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+		check(text:find("On your warn list", 1, true), "typed name: the tooltip note shows, got '" .. text .. "'")
+		GameTooltip.GetUnit = nil
+		MOBS.mouseover, STATE.mouseover = nil, false
+		WL.RemoveByName("Typedname")
+	end
 	WL.Show()
+	local win = LefthyToolsWarnListFrame
+	win.NameBox:SetText("Typed Two")
+	win.NoteBox:SetText("Rude")
+	win.AddName:GetScript("OnClick")(win.AddName)
+	check(#list() == 3 and list()[3].name == "Typed Two" and list()[3].note == "Rude" and win.NameBox:GetText() == "",
+		"the window's name and note fields add an entry")
+	WL.RemoveByName("Typed Two")
 	check(#WL.Entries() == 2 and #LefthyToolsWarnListFrame.shown == 2, "the window lists both")
 	local rows = LefthyToolsWarnListFrame.Content
 	WL.Remove(list()[1])

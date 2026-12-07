@@ -144,11 +144,17 @@ local function OnUnitTooltip(tooltip, info)
 	if tooltip ~= GameTooltip or not M:IsTweakActive("warnList") or not List()[1] then
 		return
 	end
+	-- The guid from the data, the names from the unit: a player added by a typed name has no guid yet
+	-- and is found by his name (the tooltip does give a guid, so the names must be read anyway).
 	local guid, full, first = info and info.guid, nil, nil
-	if (not guid or issecret(guid)) and tooltip.GetUnit then
+	if tooltip.GetUnit then
 		local _, unit = tooltip:GetUnit()
 		if unit and not issecret(unit) then
-			guid, full, first = UnitNames(unit)
+			local g
+			g, full, first = UnitNames(unit)
+			if not guid or issecret(guid) then
+				guid = g
+			end
 		end
 	end
 	local entry = Find(guid, full, first)
@@ -247,7 +253,7 @@ end
 -- The window: everyone on the list, a button to take each one off
 ---------------------------------------------------------------------------
 
-local ROW, WIDTH, HEIGHT = 24, 520, 400
+local ROW, WIDTH, HEIGHT = 24, 520, 430
 local rows = {}
 
 local function RowFor(i)
@@ -304,6 +310,39 @@ local function Build()
 	window.Empty = window:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 	window.Empty:SetPoint("CENTER", window.Inset, "CENTER", 0, 0)
 	window.Empty:SetText(L["Nobody is on the list yet."])
+	-- A name (and a note) typed in: the row at the top.
+	local function AddTyped()
+		local entry = WarnList.Add(window.NameBox:GetText(), nil, window.NoteBox:GetText())
+		if entry then
+			window.NameBox:SetText("")
+			window.NoteBox:SetText("")
+			window.NameBox:ClearFocus()
+			window.NoteBox:ClearFocus()
+		end
+	end
+	local function TypeBox(width, label, point, maxLetters)
+		local box = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
+		box:SetSize(width, 22)
+		box:SetPoint(unpack(point))
+		box:SetAutoFocus(false)
+		box:SetMaxLetters(maxLetters)
+		box:SetScript("OnEnterPressed", AddTyped)
+		box:SetScript("OnEscapePressed", box.ClearFocus)
+		box.Label = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		box.Label:SetPoint("BOTTOMLEFT", box, "TOPLEFT", -2, 0)
+		box.Label:SetText(label)
+		return box
+	end
+	window.NameBox = TypeBox(140, L["Name"], { "TOPLEFT", window.Inset, "TOPLEFT", 14, -22 }, 48)
+	window.NoteBox = TypeBox(230, L["Note (optional)"], { "LEFT", window.NameBox, "RIGHT", 10, 0 }, 100)
+	window.AddName = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+	window.AddName:SetSize(80, 22)
+	window.AddName:SetPoint("LEFT", window.NoteBox, "RIGHT", 6, 0)
+	window.AddName:SetText(L["Add"])
+	window.AddName:SetScript("OnClick", AddTyped)
+	window.Scroll:ClearAllPoints()
+	window.Scroll:SetPoint("TOPLEFT", window.Inset, "TOPLEFT", 8, -34)
+	window.Scroll:SetPoint("BOTTOMRIGHT", window.Inset, "BOTTOMRIGHT", -28, 6)
 	window.AddTarget = LT.Window.AddButton(window, L["Add target"], function()
 		local entry, why = WarnList.AddTarget()
 		if not entry then
@@ -332,4 +371,51 @@ function WarnList.Show()
 		Build()
 	end
 	window:Show()
+end
+
+function WarnList.Toggle()
+	if window and window:IsShown() then
+		window:Hide()
+	else
+		WarnList.Show()
+	end
+end
+
+---------------------------------------------------------------------------
+-- The minimap button (setting warnListButton, off by default): a click opens the window
+---------------------------------------------------------------------------
+
+local button
+local function OnButtonEnter(self)
+	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+	GameTooltip:AddLine(L["Warn list"], 1, 1, 1)
+	GameTooltip:AddLine(L["Click: open the warn list"], 0.8, 0.8, 0.8)
+	GameTooltip:AddLine(L["Right-click: settings"], 0.8, 0.8, 0.8)
+	GameTooltip:AddLine(L["Drag: move it along the minimap"], 0.8, 0.8, 0.8)
+	GameTooltip:Show()
+end
+
+function ns.ApplyWarnListButton()
+	local show = M.enabled and M.db.warnListButton and Minimap ~= nil
+	if show and not button then
+		button = LT.Window.MinimapButton("LefthyToolsWarnListMinimapButton", { icon = "Interface\\Icons\\Ability_Rogue_Sprint",
+			db = M.db, angleKey = "warnListButtonAngle", angle = 260, label = L["Warn list"],
+			onClick = function(_, mouseButton)
+				if mouseButton == "RightButton" then
+					LT:OpenSettings(M)
+				else
+					WarnList.Toggle()
+				end
+			end, onEnter = OnButtonEnter })
+	end
+	if button then
+		button:SetShown(show)
+		if show then
+			button:Place()
+		end
+	end
+end
+
+function WarnList.Button()
+	return button
 end

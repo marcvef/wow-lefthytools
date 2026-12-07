@@ -1589,6 +1589,7 @@ GameTooltip = {
 	Hide = function() TOOLTIP.shown = false end,
 	IsOwned = function(_, frame) return TOOLTIP.shown and TOOLTIP.owner == frame end,
 	GetOwner = function() return TOOLTIP.owner end,
+	GetUnit = function() return TOOLTIP.unitName, TOOLTIP.unit end, -- (set TOOLTIP.unit after SetOwner; the test's hover() resets it)
 	ClearAllPoints = function() TOOLTIP.points = {} end,
 	SetPoint = function(_, ...) TOOLTIP.points = TOOLTIP.points or {}; TOOLTIP.points[#TOOLTIP.points + 1] = { ... } end,
 	SetSpellByID = function(_, id) TOOLTIP.spell, TOOLTIP.title = id, "Spell " .. id end,

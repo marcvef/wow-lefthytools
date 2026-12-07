@@ -2483,6 +2483,11 @@ L["Nobody is on the list yet."] = "Noch niemand auf der Liste."
 L["Add target"] = "Ziel hinzufügen"
 L["Nobody else in your group."] = "Sonst niemand in deiner Gruppe."
 L["Add from your group"] = "Aus der Gruppe hinzufügen"
+L["Note (optional)"] = "Notiz (optional)"
+L["Minimap button for the warn list"] = "Minimap-Button für die Warnliste"
+L["A button on the minimap that opens the warn list's window, so you don't need the settings for it."] =
+	"Ein Button an der Minimap, der das Fenster der Warnliste öffnet, damit du dafür nicht die Einstellungen brauchst."
+L["Click: open the warn list"] = "Klick: Warnliste öffnen"
 
 -- Flight points on zone maps (Modules/Tweaks/FlightPoints.lua)
 L["Flight points on zone maps"] =

@@ -46,6 +46,7 @@ local M = LT:NewModule("tweaks", {
 		cinematicFlights = true, -- Flight.lua
 		flightPointMap = true, -- FlightPoints.lua: flight points on zone maps, whether you have them
 		warnList = true,       -- WarnList.lua: a warning when a listed player joins the group, a note in their tooltip (the list: LefthyToolsDB.warnList)
+		warnListButton = false, -- WarnList.lua: a minimap button that opens the list's window
 		flightPointsKnown = {}, -- "Name-" -> { nodes = { [nodeID] = true }, checked = { [continent] = true } }
 		flightPointsCheck = {}, -- FlightPoints.lua: the last check of the game's map data at a flight master
 		flightFriends = true,  -- Beacon friends in the top bar
@@ -385,14 +386,17 @@ end
 
 function M:OnEnable()
 	RequestReconcile()
+	ns.ApplyWarnListButton()
 end
 
 function M:OnDisable()
 	RequestReconcile()
+	ns.ApplyWarnListButton()
 end
 
 function M:OnSettingChanged()
 	RequestReconcile()
+	ns.ApplyWarnListButton()
 	ns.RefreshQuestMap() -- what each zoom level shows
 	-- The combo dots' size slider: they show on the target for a moment, at the new size.
 	local size = self.db.comboDotSize
@@ -507,6 +511,8 @@ function M:BuildOptions(o)
 	o:Header(L["Warn list"])
 	o:Checkbox("warnList", L["Warn list"],
 		L["Players you put on the list get a warning in chat when they join your group (once for each group) and a note in their tooltip. The list belongs to your account, every character uses it, and nobody else sees it. Add the player you target, or someone from your group, in the list's window."])
+	o:Checkbox("warnListButton", L["Minimap button for the warn list"],
+		L["A button on the minimap that opens the warn list's window, so you don't need the settings for it."])
 	o:Button(L["Show the warn list"], L["Open"], function() ns.WarnList.Show() end,
 		L["Everyone on the list, each with a button to take them off. /lefthy tweaks warnlist does the same."])
 	o:Header(L["Flights"])

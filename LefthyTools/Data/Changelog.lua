@@ -731,5 +731,8 @@ ns.CHANGELOG = {
 	{ id = 241, module = "tweaks",
 		en = { "Warn list", "Put players on a warn list: you get a chat warning when one joins your group, and a note in their tooltip. The list is yours (all your characters, never shared); see and edit it in Misc Tweaks' settings or with /lefthy tweaks warnlist." },
 		de = { "Warnliste", "Setze Spieler auf eine Warnliste: Du bekommst eine Warnung im Chat, wenn einer deiner Gruppe beitritt, und eine Notiz in seinem Tooltip. Die Liste gehört dir (alle deine Charaktere, wird nie geteilt); du siehst und bearbeitest sie in den Misc-Tweaks-Einstellungen oder mit /lefthy tweaks warnlist." } },
+	{ id = 242, module = "tweaks",
+		en = { "Warn list: type a name", "The warn list's window has a name and note field: type a name, press Enter. A minimap button (option in Misc Tweaks) opens the window without the settings. Fixed: the tooltip note now also shows for players added by name." },
+		de = { "Warnliste: Namen tippen", "Das Fenster der Warnliste hat ein Feld für Name und Notiz: Namen tippen, Enter drücken. Ein Minimap-Button (Option in Misc Tweaks) öffnet das Fenster ohne die Einstellungen. Behoben: Die Tooltip-Notiz erscheint jetzt auch bei Spielern, die per Namen hinzugefügt wurden." } },
 	-- New entries go here, at the end.
 }
