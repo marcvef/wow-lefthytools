@@ -32,6 +32,7 @@ local M = LT:NewModule("whypoor", {
 		movePct = 30,
 		alertSound = false,   -- a short sound with the alerts' line
 		priceTip = true,      -- item tooltips: a trend line, a warning for old prices, Alt: a price chart panel (Tooltip.lua)
+		priceTipLine = false, -- the Alt chart as a price line instead of a box per day (Tooltip.lua)
 		window = {},          -- shown, left, top, tab (Window.lua)
 	},
 })
@@ -197,6 +198,8 @@ function M:BuildOptions(o)
 	o:Header(L["Item tooltips"])
 	o:Checkbox("priceTip", L["Price trend in item tooltips"],
 		L["Item tooltips get a short auction house trend line and a red warning when the newest price is more than a day old. Holding Alt shows a panel at the side with the price chart of the last 30 days and the listed counts under it. Works for every item with prices, watched or not."])
+	o:Checkbox("priceTipLine", L["Price line instead of boxes in the Alt chart"],
+		L["The Alt chart in item tooltips shows one box per day (first to last price, a line from the lowest to the highest). Switch this on for a plain price line instead. The listed counts stay under it either way."])
 	o:Header(L["Friends"])
 	o:Checkbox("sharePrices", L["Share auction house prices with friends"],
 		L["Your auction house prices go to your Beacon friends with LefthyTools, and theirs come to you, marked as theirs. Friends on your auction house also send you their scans of the items on your watch list (and you yours of theirs), so your charts fill in the hours you weren't there. Needs Beacon."])

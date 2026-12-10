@@ -9,9 +9,11 @@ ns.WhyPoor = W
 --   * The item tooltip gets one short trend line ("AH 38s 10c  -12% (7d)  low": the price now, its move over
 --     the days known, at most 7, and low/high when it is well under/over the usual price), a red warning when
 --     the newest price (mine or a friend's) is older than a day, and a hint to hold Alt.
---   * Alt held: a panel on the tooltip's right (its left near the screen's edge) with the price line of the
---     last 30 days (what's known), the usual price dotted, and the listed counts under it as bars (orange where
---     fewer were listed than the bucket before, blue otherwise). No days of supply.
+--   * Alt held: a panel on the tooltip's right (its left near the screen's edge) with one box per day of the
+--     last 30 days (what's known): the box from the day's first to its last price, the whisker from its lowest
+--     to its highest, and the listed counts under it as bars (orange where fewer were listed than the bucket
+--     before, blue otherwise). Setting priceTipLine: the price line instead (the usual price dotted), same bars.
+--     No days of supply.
 -- What it costs: off, nothing; on, a post-call on item tooltips that reads the saved prices (no scan), and while
 -- an item tooltip is up one key event (MODIFIER_STATE_CHANGED) that only looks for Alt. The panel is built only
 -- while Alt is held, from pools made once, and redrawn only when the item, the prices or the size changed.
@@ -23,7 +25,7 @@ local DAY = 86400
 local DAYS = 30            -- the panel's span at most
 local BUCKETS = 30         -- the points the panel's line and bars are cut to
 local TREND_DAYS = 7
-local W_PANEL, H_PANEL = 380, 284
+local W_PANEL, H_PANEL = 380, 298
 local PLOT_L, PLOT_R, PLOT_T, PLOT_H = 44, 8, 52, 128
 local BAR_H, BAR_GAP = 46, 26 -- (the gap holds the time labels)
 local ORANGE, BLUE = { 1, 0.62, 0.24 }, { 0.29, 0.56, 0.89 }
@@ -35,6 +37,11 @@ end
 local function On()
 	local M = W.module
 	return M and M.enabled and M.db and M.db.priceTip and true or false
+end
+
+local function M_Line()
+	local M = W.module
+	return M and M.db and M.db.priceTipLine and true or false
 end
 
 ---------------------------------------------------------------------------
@@ -142,6 +149,35 @@ function Tp.Series(item)
 	return out, math.max(1, math.floor((last - first) / DAY + 0.5))
 end
 
+-- The box plot's data: one { t, open, high, low, close, qty } per day over the last DAYS days, oldest first, and
+-- the span in days; nil when fewer than two days. A day with a single price is a flat box.
+function Tp.Days(item)
+	local Ch = W.Chart
+	if not (Ch and Ch.Points) then
+		return nil
+	end
+	local now = time()
+	local points = Ch.Points(item, now - DAYS * DAY, now)
+	local out, day = {}, nil
+	for _, p in ipairs(points) do
+		local d = math.floor(p.t / DAY)
+		local hi, lo = p.high or p.price, p.low or p.price
+		if d == day then
+			local o = out[#out]
+			o.high, o.low = math.max(o.high, hi), math.min(o.low, lo)
+			o.close, o.qty, o.t = p.close or p.price, p.qty, p.t
+		else
+			out[#out + 1] = { t = p.t, open = p.open or p.price, high = hi, low = lo, close = p.close or p.price,
+				qty = p.qty }
+			day = d
+		end
+	end
+	if #out < 2 then
+		return nil
+	end
+	return out, math.max(1, math.floor((out[#out].t - out[1].t) / DAY + 0.5))
+end
+
 ---------------------------------------------------------------------------
 -- The panel
 ---------------------------------------------------------------------------
@@ -188,6 +224,7 @@ local function Build()
 	f.back:SetColorTexture(1, 1, 1, 0.035)
 	f.legend = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	f.legend:SetPoint("BOTTOMLEFT", 11, 8)
+	f.legend:SetJustifyH("LEFT")
 	f.legend:SetTextColor(0.6, 0.63, 0.67)
 	f:Hide()
 	return f
@@ -199,8 +236,15 @@ local function Ch_Ticks(a, b, n)
 end
 
 -- Draws the item's series; false when there is nothing to draw.
-local function Draw(f, item)
-	local points, span = Tp.Series(item)
+local function Draw(f, item, line)
+	local points, span
+	if not line then
+		points, span = Tp.Days(item)
+	end
+	local boxes = points ~= nil -- (a box plot needs two days; else the line)
+	if not boxes then
+		points, span = Tp.Series(item)
+	end
 	if not points then
 		return false
 	end
@@ -217,9 +261,9 @@ local function Draw(f, item)
 
 	local lo, hi = math.huge, 0
 	for _, p in ipairs(points) do
-		lo, hi = math.min(lo, p.price), math.max(hi, p.price)
+		lo, hi = math.min(lo, p.low or p.price), math.max(hi, p.high or p.price)
 	end
-	if info.usual then
+	if info.usual and not boxes then
 		lo, hi = math.min(lo, info.usual), math.max(hi, info.usual)
 	end
 	local pad = math.max((hi - lo) * 0.1, hi * 0.02, 1)
@@ -251,31 +295,59 @@ local function Draw(f, item)
 		labels[i]:SetText(W.Money(v) or "")
 	end
 
-	-- the usual price, dotted (dashes), then the price line
-	local dashes = info.usual and math.floor(pw / 10) or 0
-	local dash = Pools(f, "dash", dashes, function() return plot:CreateLine(nil, "ARTWORK") end)
-	for i = 1, dashes do
-		local y = Y(info.usual)
-		dash[i]:SetThickness(1)
-		dash[i]:SetColorTexture(0.42, 0.45, 0.5, 1)
-		dash[i]:SetStartPoint("BOTTOMLEFT", plot, (i - 1) * 10, y)
-		dash[i]:SetEndPoint("BOTTOMLEFT", plot, (i - 1) * 10 + 5, y)
+	if boxes then
+		-- one box per day: first to last price, a whisker from the lowest to the highest
+		Pools(f, "dash", 0)
+		Pools(f, "seg", 0)
+		Pools(f, "dot", 0)
+		local whisk = Pools(f, "whisk", #points * 3, function() return plot:CreateLine(nil, "ARTWORK") end)
+		local box = Pools(f, "box", #points, function() return plot:CreateTexture(nil, "OVERLAY") end)
+		for i, p in ipairs(points) do
+			local x = X(p.t)
+			local cap = math.max(2, bw / 2)
+			local segs3 = { { x, p.low, x, p.high }, { x - cap, p.low, x + cap, p.low }, { x - cap, p.high, x + cap, p.high } }
+			for k, sg in ipairs(segs3) do
+				local ln = whisk[(i - 1) * 3 + k]
+				ln:SetThickness(1)
+				ln:SetColorTexture(0.6, 0.63, 0.67, 1)
+				ln:SetStartPoint("BOTTOMLEFT", plot, sg[1], Y(sg[2]))
+				ln:SetEndPoint("BOTTOMLEFT", plot, sg[3], Y(sg[4]))
+			end
+			local y1, y2 = Y(math.min(p.open, p.close)), Y(math.max(p.open, p.close))
+			box[i]:SetColorTexture(1, 0.82, 0, i == #points and 1 or 0.75)
+			box[i]:SetSize(bw, math.max(2, y2 - y1))
+			box[i]:ClearAllPoints()
+			box[i]:SetPoint("BOTTOM", plot, "BOTTOMLEFT", x, y1)
+		end
+	else
+		Pools(f, "whisk", 0)
+		Pools(f, "box", 0)
+		-- the usual price, dotted (dashes), then the price line
+		local dashes = info.usual and math.floor(pw / 10) or 0
+		local dash = Pools(f, "dash", dashes, function() return plot:CreateLine(nil, "ARTWORK") end)
+		for i = 1, dashes do
+			local y = Y(info.usual)
+			dash[i]:SetThickness(1)
+			dash[i]:SetColorTexture(0.42, 0.45, 0.5, 1)
+			dash[i]:SetStartPoint("BOTTOMLEFT", plot, (i - 1) * 10, y)
+			dash[i]:SetEndPoint("BOTTOMLEFT", plot, (i - 1) * 10 + 5, y)
+		end
+		local segs = Pools(f, "seg", #points - 1, function() return plot:CreateLine(nil, "OVERLAY") end)
+		for i = 1, #points - 1 do
+			segs[i]:SetThickness(2)
+			segs[i]:SetColorTexture(1, 0.82, 0, 1)
+			segs[i]:SetStartPoint("BOTTOMLEFT", plot, X(points[i].t), Y(points[i].price))
+			segs[i]:SetEndPoint("BOTTOMLEFT", plot, X(points[i + 1].t), Y(points[i + 1].price))
+		end
+		local dot = Pools(f, "dot", 1, function()
+			local d = plot:CreateTexture(nil, "OVERLAY")
+			d:SetSize(7, 7)
+			return d
+		end)[1]
+		dot:SetColorTexture(1, 0.82, 0, 1)
+		dot:ClearAllPoints()
+		dot:SetPoint("CENTER", plot, "BOTTOMLEFT", X(t1), Y(points[#points].price))
 	end
-	local segs = Pools(f, "seg", #points - 1, function() return plot:CreateLine(nil, "OVERLAY") end)
-	for i = 1, #points - 1 do
-		segs[i]:SetThickness(2)
-		segs[i]:SetColorTexture(1, 0.82, 0, 1)
-		segs[i]:SetStartPoint("BOTTOMLEFT", plot, X(points[i].t), Y(points[i].price))
-		segs[i]:SetEndPoint("BOTTOMLEFT", plot, X(points[i + 1].t), Y(points[i + 1].price))
-	end
-	local dot = Pools(f, "dot", 1, function()
-		local d = plot:CreateTexture(nil, "OVERLAY")
-		d:SetSize(7, 7)
-		return d
-	end)[1]
-	dot:SetColorTexture(1, 0.82, 0, 1)
-	dot:ClearAllPoints()
-	dot:SetPoint("CENTER", plot, "BOTTOMLEFT", X(t1), Y(points[#points].price))
 
 	-- the listed counts: bars, orange where fewer than before
 	local top = 0
@@ -312,7 +384,8 @@ local function Draw(f, item)
 			lastRight = x + half
 		end
 	end
-	f.legend:SetText(L["|cffff9f3dListed fewer|r   |cff4a90e2Listed the same or more|r   (bars: how many were listed)"])
+	f.legend:SetText((boxes and L["Box: first to last price, line: lowest to highest"] .. "\n" or "")
+		.. L["|cffff9f3dListed fewer|r   |cff4a90e2Listed the same or more|r   (bars: how many were listed)"])
 	return true
 end
 
@@ -328,10 +401,11 @@ function Tp.Update()
 		return
 	end
 	panel = panel or Build()
-	local key = item .. ":" .. (W.Prices and W.Prices.Revision and W.Prices.Revision() or 0)
+	local line = M_Line()
+	local key = item .. ":" .. (line and "l" or "b") .. ":" .. (W.Prices and W.Prices.Revision and W.Prices.Revision() or 0)
 	if panel.key ~= key then
 		panel.key = key
-		panel.has = Draw(panel, item)
+		panel.has = Draw(panel, item, line)
 	end
 	if not panel.has then
 		panel:Hide()

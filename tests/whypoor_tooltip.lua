@@ -81,6 +81,15 @@ STATE.alt = true
 Hover(SEEN)
 local panel = _G.LefthyToolsWhyPoorTipPanel
 check(panel and panel:IsShown(), "Alt held: the panel is shown")
+local days = Tp.Days(SEEN)
+check(days and #days >= 2 and days[1].low <= days[1].high, "the box plot has days")
+check(panel.pools.box and #panel.pools.box >= 2 and panel.pools.box[1]:IsShown(), "default: boxes")
+M.db.priceTipLine = true
+Tp.Update()
+check(panel.pools.seg and panel.pools.seg[1]:IsShown() and not panel.pools.box[1]:IsShown(), "option: the line, no boxes")
+M.db.priceTipLine = false
+Tp.Update()
+check(panel.pools.box[1]:IsShown(), "back to boxes")
 check(Has({ panel.title:GetText() or "" }, "price history"), "its title")
 check(not Has({ panel.legend:GetText() or "", panel.sub:GetText() or "" }, "supply"), "no days of supply")
 Fire("MODIFIER_STATE_CHANGED", "LALT", 0)

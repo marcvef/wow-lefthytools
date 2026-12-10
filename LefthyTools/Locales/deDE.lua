@@ -2509,6 +2509,10 @@ L["Item tooltips"] = "Item-Tooltips"
 L["Price trend in item tooltips"] = "Preistrend in Item-Tooltips"
 L["Item tooltips get a short auction house trend line and a red warning when the newest price is more than a day old. Holding Alt shows a panel at the side with the price chart of the last 30 days and the listed counts under it. Works for every item with prices, watched or not."] =
 	"Item-Tooltips bekommen eine kurze Preistrend-Zeile vom Auktionshaus und eine rote Warnung, wenn der neueste Preis über einen Tag alt ist. Mit gedrückter Alt-Taste erscheint seitlich ein Panel mit dem Preischart der letzten 30 Tage und den eingestellten Mengen darunter. Funktioniert für jedes Item mit Preisen, auch ohne Watchlist."
+L["Price line instead of boxes in the Alt chart"] = "Preislinie statt Boxen im Alt-Chart"
+L["The Alt chart in item tooltips shows one box per day (first to last price, a line from the lowest to the highest). Switch this on for a plain price line instead. The listed counts stay under it either way."] =
+	"Der Alt-Chart in Item-Tooltips zeigt eine Box pro Tag (vom ersten bis zum letzten Preis, ein Strich vom niedrigsten bis zum höchsten). Schalte das ein, um stattdessen eine einfache Preislinie zu sehen. Die eingestellten Mengen bleiben in beiden Fällen darunter."
+L["Box: first to last price, line: lowest to highest"] = "Box: erster bis letzter Preis, Strich: niedrigster bis höchster"
 L["AH %s"] = "AH %s"
 L["AH: none listed"] = "AH: keins eingestellt"
 L["%dd"] = "%d T"

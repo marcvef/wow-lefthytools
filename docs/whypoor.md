@@ -993,8 +993,10 @@ reads the saved prices (`P.Get`, `P.History`); an item never seen on the auction
   at 15% or more under/over the usual price), a red "Price data outdated (N days)" when the newest price (own or a
   friend's, `get.seen`) is over a day old (localized: `L[...]`, German "Preisdaten veraltet (N Tage)"), and without
   Alt a grey hint.
-- Alt held: a panel (`LefthyToolsWhyPoorTipPanel`) on the tooltip's right (left near the screen's edge): the price line
-  of the last 30 days (`Ch.Points`, cut to 30 buckets), the usual price dotted, the listed counts as bars (orange where
+- Alt held: a panel (`LefthyToolsWhyPoorTipPanel`) on the tooltip's right (left near the screen's edge): by default one
+  box per day of the last 30 days (`Tp.Days`, from `Ch.Points` grouped by day: the box first to last price, a whisker
+  lowest to highest; fewer than two days: the line instead). Setting `priceTipLine` (off): the price line (`Ch.Points`, cut
+  to 30 buckets) with the usual price dotted. Both: the listed counts as bars (orange where
   fewer than in the bucket before, blue otherwise); no days of supply; time labels under the price (`Ch.Ticks`: days, hours for a short span), the bars and the dot inset so the background covers them. Built only while Alt is held, from pools made
   once, redrawn only when the item or `P.Revision()` changed.
 - Cost: off, nothing; on, one `MODIFIER_STATE_CHANGED` registration only while an item tooltip with prices is up
