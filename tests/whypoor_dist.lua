@@ -96,6 +96,20 @@ check(byName.daily.entries >= 1, "daily counted")
 local sum = 0
 for _, s in ipairs(u.stores) do sum = sum + s.bytes end
 check(sum == u.total, "the total is the stores' sum")
+check(u.itemDays.full >= 1 and u.itemDays.fullBytes > 0, "items days with box data counted")
+
+section("WhyPoor? prices: old days keep the low only")
+local oldKey = "TEST-old"
+local oldT = 100 * 86400 * 365
+local days = {}
+for i = 0, 100 do
+	days[#days + 1] = { P.Today(oldT) - i, 500 + i, 3, "1:1:1:1" }
+end
+local merged = P.Decode(P.Merge({ seen = oldT, low = 500, qty = 3, days = days }, oldT, 400, 2, "1:1:1:1"))
+check(#merged.days == 90, "90 days kept, older go")
+check(merged.days[1][4] ~= nil and merged.days[14][4] ~= nil, "the last 14 days keep their distribution")
+check(merged.days[15][4] == nil and merged.days[90][4] == nil and merged.days[90][2] == 589, "older days keep the low only")
+check(P.Decode(P.Encode(merged)).days[20][2] == merged.days[20][2], "round trip")
 local found
 for _, x in ipairs(u.watched) do found = found or x.item == WATCHED end
 check(found, "the watched item is listed")

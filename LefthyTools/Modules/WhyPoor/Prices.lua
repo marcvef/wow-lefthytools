@@ -15,7 +15,8 @@ ns.WhyPoor = W
 --     scan = t,                          the last full scan read here
 --     items[item] = "<seen>,<low>,<qty>;<day>,<low>,<qty>;..."   the last scan that covered it (low empty: none
 --                                          listed), then each day's lowest for one and how many (newest first,
---                                          DAYS at most); numbers in base 36, days = time() / 86400
+--                                          LOW_DAYS at most, a day over DAYS old without its 4th field, the
+--                                          listing distribution); numbers in base 36, days = time() / 86400
 --     flow[item] = "<day>,<gone>,<span>;..."   listings gone before they could expire, seen between two full
 --                                          scans of one session (gone: how many; span: the seconds watched)
 --     own[item] = "<day>,<sold>,<expired>;..."  my own auctions of it that sold or expired
@@ -56,7 +57,8 @@ W.Prices = P
 local AH_CUT = 0.05
 local STALE = 3 * 3600         -- prices older than this are old (greyed, lower confidence)
 local DAY = 86400
-local DAYS = 14                -- days of daily lows kept
+local DAYS = 14                -- days of daily lows and listing distributions kept
+local LOW_DAYS = 90            -- items store: a day older than DAYS keeps only its low (and count) this long
 local KEEP = DAYS * DAY        -- an item's data not seen for this long goes
 local HALF_LIFE = 7            -- days: a daily low counts half as much as today's after this long
 local QUERY_GAP = 0.65         -- seconds between two searches (the game takes 100 a minute)
@@ -88,6 +90,7 @@ P.AH_CUT, P.STALE, P.KEEP, P.DAYS = AH_CUT, STALE, KEEP, DAYS
 P.SCAN_KEEP, P.SCAN_MAX, P.SCAN_MERGE, P.LONG_DAYS, P.UNWATCH_KEEP = SCAN_KEEP, SCAN_MAX, SCAN_MERGE, LONG_DAYS, UNWATCH_KEEP
 P.FRIEND_GAP, P.WHO_MAX = FRIEND_GAP, WHO_MAX
 P.REPLICATE_GAP, P.READ_MS = REPLICATE_GAP, READ_MS
+P.LOW_DAYS = LOW_DAYS
 
 local issecret = LT.IsSecret
 local DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -443,9 +446,12 @@ function P.Merge(e, t, low, qty, dist)
 	local today, kept = P.Today(t), {}
 	local hit
 	for _, d in ipairs(e.days) do
-		if d[1] > today - DAYS then
+		if d[1] > today - LOW_DAYS then
 			if d[1] == today then
 				hit = d
+			end
+			if d[1] <= today - DAYS then
+				d[4] = nil -- (an old day keeps its low only)
 			end
 			kept[#kept + 1] = d
 		end
@@ -458,7 +464,7 @@ function P.Merge(e, t, low, qty, dist)
 		end
 	end
 	table.sort(kept, function(a, b) return a[1] > b[1] end)
-	while #kept > DAYS do
+	while #kept > LOW_DAYS do
 		kept[#kept] = nil
 	end
 	e.days = kept
@@ -1183,7 +1189,7 @@ function P.Commit(scan, found, sigs)
 	for item, text in pairs(items) do
 		if not found[item] then
 			local e = P.Decode(text)
-			if not e or t - e.seen > KEEP then
+			if not e or t - e.seen > LOW_DAYS * DAY then
 				items[item] = nil
 			else
 				items[item] = P.Merge(e, t, nil, 0) -- (the whole auction house: not in it means none listed)
@@ -1894,12 +1900,13 @@ end
 
 -- How much WhyPoor? keeps (the saved variables write each entry as `[id] = "text",`: the text and about 14 more):
 -- { houses = n, stores = { { name, entries, bytes } ... } (summed over the houses), watched = { { item, bytes } ... }
--- (biggest first), total (bytes) }. Reads the saved tables only, no decoding.
+-- (biggest first), total (bytes), itemDays = { full, fullBytes, low, lowBytes } (the items days with a listing
+-- distribution and those with a low only) }. Reads the saved tables only, no decoding.
 P.STORES = { "items", "daily", "scans", "sold", "friendSold", "flow", "own", "friends" }
 
 function P.Usage()
 	local saved = P.Saved()
-	local out = { houses = 0, stores = {}, watched = {}, total = 0 }
+	local out = { houses = 0, stores = {}, watched = {}, total = 0, itemDays = { full = 0, fullBytes = 0, low = 0, lowBytes = 0 } }
 	if not saved then
 		return out
 	end
@@ -1916,6 +1923,18 @@ function P.Usage()
 					if type(text) == "string" then
 						local b = #text + 14
 						by[name].entries, by[name].bytes = by[name].entries + 1, by[name].bytes + b
+						if name == "items" then
+							local first = true
+							for part in text:gmatch("[^;]+") do -- (the first part is the last scan, not a day)
+								if first then
+									first = false
+								elseif part:find(",[^,]*,[^,]*,") then
+									out.itemDays.full, out.itemDays.fullBytes = out.itemDays.full + 1, out.itemDays.fullBytes + #part + 1
+								else
+									out.itemDays.low, out.itemDays.lowBytes = out.itemDays.low + 1, out.itemDays.lowBytes + #part + 1
+								end
+							end
+						end
 						out.total = out.total + b
 						if name == "daily" or name == "scans" or name == "sold" or name == "friendSold" then
 							per[item] = (per[item] or 0) + b
@@ -2023,9 +2042,10 @@ function P.PruneJob()
 				Tick()
 			end
 			for _, list in ipairs({ h.items, h.friends }) do
+				local keep = list == h.items and LOW_DAYS * DAY or KEEP -- (an item's old lows stay 90 days)
 				for _, item in ipairs(P.Keys(list)) do
 					local seen = Seen(list[item])
-					if not seen or now - seen > KEEP then
+					if not seen or now - seen > keep then
 						list[item] = nil
 					end
 					Tick()
@@ -2212,7 +2232,7 @@ function P.LongerDay(x, y)
 	return by > bx and y or x
 end
 
--- An item's items text of both: every day of both (14 at most, the last 14 days of the newer), a day both have
+-- An item's items text of both: every day of both (90 at most, older than 14 days without distribution, the last 14 days of the newer), a day both have
 -- its lowest of both and the newer's count; the last scan (seen, low, qty) the newer's.
 function P.MergeItem(a, b)
 	local ea, eb = P.Decode(a), P.Decode(b)
@@ -2239,7 +2259,10 @@ function P.MergeItem(a, b)
 	table.sort(days, function(x, y) return x[1] > y[1] end)
 	local today, kept = P.Today(new.seen), {}
 	for _, d in ipairs(days) do
-		if d[1] > today - DAYS and #kept < DAYS then
+		if d[1] > today - LOW_DAYS and #kept < LOW_DAYS then
+			if d[1] <= today - DAYS then
+				d[4] = nil
+			end
 			kept[#kept + 1] = d
 		end
 	end

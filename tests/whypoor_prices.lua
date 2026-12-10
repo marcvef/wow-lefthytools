@@ -559,14 +559,14 @@ do
 end
 
 section("WhyPoor? prices: pruning, idle")
-Put(7050, time() - 15 * DAY, 10, 1, {})
+Put(7050, time() - 95 * DAY, 10, 1, {})
 Items()[7051] = "broken"
-DB().houses["PvP-Horde"] = { items = { [5000] = P.Encode({ seen = time() - 20 * DAY, qty = 0, days = {} }) } }
+DB().houses["PvP-Horde"] = { items = { [5000] = P.Encode({ seen = time() - 95 * DAY, qty = 0, days = {} }) } }
 LT:SetModuleEnabled("whypoor", false)
 Wait(1)
 LT:SetModuleEnabled("whypoor", true)
 Wait(2)
-check(Items()[7050] == nil and Items()[7051] == nil, "older than 14 days, or broken: gone when it starts")
+check(Items()[7050] == nil and Items()[7051] == nil, "older than 90 days, or broken: gone when it starts")
 check(DB().houses["PvP-Horde"] == nil, "an auction house with nothing left: gone")
 check(Items()[7001] ~= nil, "the rest stays")
 Wait(1)

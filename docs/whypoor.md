@@ -250,7 +250,7 @@ line of its own.
 
 - `houses["<ruleset>-<faction>"]`: each auction house its own (no realm in it: Which auction house, below). `items[item] = "<seen>,<low>,<qty>;<day>,<low>,<qty>;..."`:
   the last scan that covered it (low empty: none listed), then the lowest for one and how many of each day
-  (`day` = `time() / 86400`, newest first, 14 at most); `flow[item]` (listings gone early, below),
+  (`day` = `time() / 86400`, newest first, 90 at most (`P.LOW_DAYS`); days older than 14 lose their distribution field); `flow[item]` (listings gone early, below),
   `own[item]` (my auctions sold and expired, per day), `friends[item]` (Friends' prices), `scan` (the last
   full scan read), `friendScan` (the newest friend's data taken); for watched items `scans`, `daily`, `sold`,
   `friendSold`, `who` and `unwatched` (Long history, below).
@@ -286,7 +286,7 @@ frame after `AUCTION_HOUSE_SHOW`, and at once by a scan). Neutral prices are kep
   same auction house, so each is merged into its key of now (`P.NewKey`: the realm name's last word says the
   ruleset: `PvP`, `RP`, `RP-PvP`, `Hardcore`; `PvE` and anything else the normal server's) and goes. Item by
   item, each taken out of the old house as it's merged (a logout halfway never merges one twice):
-  `items` every day of both (14 at most), a day both have its lowest of both and the newer's count, the last
+  `items` every day of both (90 at most, those over 14 days old without a distribution), a day both have its lowest of both and the newer's count, the last
   scan the newer's; `flow`, `own`, `sold` the days of both, a day both have added up (other scans, other
   auctions: what one house would have counted); `friendSold` a day both have the one watched longer;
   `friends` the newer; `scans` the points of both (a time both have: the target's), `daily` the days of both (a
@@ -397,8 +397,9 @@ items entry's, by day) and `P.Series`' day points (`dist`) read it. `P.Usage()` 
 store per house (`items`, `daily`, `scans`, `sold`, `friendSold`, `flow`, `own`, `friends`, each text plus about 14 bytes of
 the saved file's syntax) and the long history per watched item.
 
-*How long things are kept:* `items` 14 days of lows and distributions per item (an item not seen on a scan for 14 days is
-dropped); `scans` 31 days and 3000 points; `daily`, `sold` and `friendSold` 3 years (`LONG_DAYS`), an item off the watch list
+*How long things are kept:* `items` 14 days of lows and distributions per item, then the low only (and count) up to 90 days
+(`P.LOW_DAYS`; `P.Merge` strips an older day's fourth field; an item not seen on a scan for 90 days is dropped; the value and
+the ideas still read 14 days; the Alt chart shows older days as dots and a line; old saves read as before); `scans` 31 days and 3000 points; `daily`, `sold` and `friendSold` 3 years (`LONG_DAYS`), an item off the watch list
 14 days; `flow`, `own` 14 days; `friends` 14 days.
 
 *Recording* (`P.Record`): a full scan's commit and every single search (`P.Store`) record a watched item's price;
@@ -434,10 +435,10 @@ whichever was watched longer, never both added up: two players' scans see the sa
 count the same sale twice. A friend tells their whole day each time (not what changed), so a later report of the
 same day just replaces theirs when it watched longer (`P.AddFriendSold`).
 
-**Pruning**: when the engine starts, a job over frames drops items and friends' prices not seen for 14 days,
+**Pruning**: when the engine starts, a job over frames drops friends' prices not seen for 14 days and items not seen for 90,
 days older than 14 in `flow` and `own`, posted auctions older than 3 days, broken entries, and houses with
 nothing left. It goes over copies of the keys and never alongside a scan. Watched items' long history
-(`P.PruneLong`) stays whether or not they were on the auction house lately (their `items` entry may go after 14
+(`P.PruneLong`) stays whether or not they were on the auction house lately (their `items` entry may go after 90
 days unseen, the long history doesn't): scan points older than 31 days or beyond the newest 3000 go, days older
 than 3 years go; an item off the watch list for more than 14 days loses it all.
 

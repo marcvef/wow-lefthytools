@@ -24,7 +24,7 @@ local Tp = {}
 W.Tip = Tp
 
 local DAY = 86400
-local DAYS = 30            -- the panel's span at most
+local DAYS = 90            -- the panel's span at most (days over 14 old have a low only: dots and a line)
 local BUCKETS = 30         -- the points the panel's line and bars are cut to
 local TREND_DAYS = 7
 local W_PANEL, H_PANEL = 380, 298

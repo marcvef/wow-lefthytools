@@ -294,6 +294,10 @@ function M:OnSlashCommand(msg)
 		for _, st in ipairs(u.stores) do
 			if st.entries > 0 then
 				self:Print(("  %s: %d items, %s"):format(st.name, st.entries, Size(st.bytes)))
+				if st.name == "items" and (u.itemDays.full + u.itemDays.low) > 0 then
+					self:Print(("    last 14 days with box data: %d days, %s; older days (low only, up to 90 days): %d days, %s"):format(
+						u.itemDays.full, Size(u.itemDays.fullBytes), u.itemDays.low, Size(u.itemDays.lowBytes)))
+				end
 			end
 		end
 		for i, w in ipairs(u.watched) do

@@ -165,7 +165,7 @@ check(H().daily[F] ~= nil and H().unwatched[F] == nil, "an item that left the li
 -- A's history reaches far back; it hasn't been on the auction house for 20 days.
 H().scans[A] = H().scans[A] .. ";" .. P.ScanText(now - 20 * DAY, 75, 1) .. ";" .. P.ScanText(now - 40 * DAY, 70, 1)
 H().daily[A] = H().daily[A] .. ";" .. P.DayText({ today - 1000, 80, 90, 60, 70, 2 }) .. ";" .. P.DayText({ today - 1200, 70, 70, 70, 70, 1 })
-H().items[A] = P.Encode({ seen = now - 20 * DAY, qty = 0, days = {} })
+H().items[A] = P.Encode({ seen = now - 100 * DAY, qty = 0, days = {} })
 -- G: more scan points than are kept.
 local parts = {}
 for i = 1, P.SCAN_MAX + 5 do parts[i] = P.ScanText(now - i * 600, 1000 + i, 1) end
@@ -180,7 +180,7 @@ LT:SetModuleEnabled("whypoor", false)
 Wait(1)
 LT:SetModuleEnabled("whypoor", true)
 Wait(3)
-check(H().items[A] == nil, "not seen for 14 days: its daily lows go, as any item's")
+check(H().items[A] == nil, "not seen for 90 days: its daily lows go, as any item's")
 scans, days = P.DecodeScans(H().scans[A]), P.DecodeDaily(H().daily[A])
 check(#scans == 2 and scans[2][1] == now - 20 * DAY, "scan points older than 31 days go, got " .. #scans)
 check(days[#days][1] == today - 1000 and days[#days][3] == 90 and #days == 7, "days older than 3 years go, got " .. #days)

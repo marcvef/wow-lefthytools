@@ -746,5 +746,8 @@ ns.CHANGELOG = {
 	{ id = 246, module = "whypoor",
 		en = { "Alt chart: real box plots", "Each full auction house scan now keeps how the listings are spread (the middle half by quantity, the median, the mean, the lowest and highest and far outliers) for every item, one set a day. The Alt chart draws it as a box with a median tick, whiskers and outlier dots. Days from before show as a point on the price line, until about two weeks have passed. /whypoor data shows how much WhyPoor? keeps." },
 		de = { "Alt-Chart: echte Boxplots", "Jeder vollständige Auktionshaus-Scan merkt sich jetzt für jedes Item, wie die Angebote verteilt sind (die mittlere Hälfte nach Menge, Median, Mittelwert, niedrigster und höchster Preis und Ausreißer), einmal pro Tag. Der Alt-Chart zeichnet das als Box mit Median-Strich, Linien und Ausreißer-Punkten. Frühere Tage erscheinen als Punkt auf der Preislinie, bis etwa zwei Wochen vergangen sind. /whypoor data zeigt, wie viel WhyPoor? speichert." } },
+	{ id = 247, module = "whypoor",
+		en = { "Longer price history for every item", "The Alt chart now reaches back 3 months for every item: the last 2 weeks show the full boxes, older days keep only their daily lowest and show as dots on a line. Items you watch still keep 3 years. /whypoor data shows the sizes of both parts." },
+		de = { "Längere Preishistorie für jedes Item", "Der Alt-Chart reicht jetzt für jedes Item 3 Monate zurück: die letzten 2 Wochen zeigen die vollen Boxen, ältere Tage behalten nur ihren Tagestiefstpreis und erscheinen als Punkte auf einer Linie. Beobachtete Items behalten weiterhin 3 Jahre. /whypoor data zeigt die Größe beider Teile." } },
 	-- New entries go here, at the end.
 }
