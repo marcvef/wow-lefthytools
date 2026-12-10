@@ -275,7 +275,16 @@ local function Draw(f, item, line)
 	lo, hi = math.max(0, lo - pad), hi + pad
 	local pw = W_PANEL - PLOT_L - PLOT_R
 	local t0, t1 = points[1].t, points[#points].t
+	-- bar width from the smallest real gap between points (days are not evenly spaced), never wider than that gap
+	local minGap = math.huge
+	for i = 2, #points do
+		local g = points[i].t - points[i - 1].t
+		if g > 0 and g < minGap then minGap = g end
+	end
 	local bw = math.max(2, pw / #points - 2)
+	if minGap < math.huge and t1 > t0 then
+		bw = math.max(2, math.min(bw, minGap / (t1 - t0) * (pw - 10) - 2))
+	end
 	local inset = math.max(5, math.ceil(bw / 2) + 1) -- (the first and last bar and the dot stay inside the background)
 	local function X(t) return inset + (t - t0) / (t1 - t0) * (pw - 2 * inset) end
 	local function Y(v) return (v - lo) / (hi - lo) * PLOT_H + BAR_H + BAR_GAP end

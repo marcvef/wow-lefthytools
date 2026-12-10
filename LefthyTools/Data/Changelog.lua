@@ -749,5 +749,8 @@ ns.CHANGELOG = {
 	{ id = 247, module = "whypoor",
 		en = { "Longer price history for every item", "The Alt chart now reaches back 3 months for every item: the last 2 weeks show the full boxes, older days keep only their daily lowest and show as dots on a line. Items you watch still keep 3 years. /whypoor data shows the sizes of both parts." },
 		de = { "Längere Preishistorie für jedes Item", "Der Alt-Chart reicht jetzt für jedes Item 3 Monate zurück: die letzten 2 Wochen zeigen die vollen Boxen, ältere Tage behalten nur ihren Tagestiefstpreis und erscheinen als Punkte auf einer Linie. Beobachtete Items behalten weiterhin 3 Jahre. /whypoor data zeigt die Größe beider Teile." } },
+	{ id = 248, module = "whypoor",
+		en = { "Alt chart: bars no longer overlap", "The bars in the Alt chart are sized from the real gap between days, so they never clip each other." },
+		de = { "Alt-Chart: Balken überlappen nicht mehr", "Die Balken im Alt-Chart richten sich nach dem echten Abstand zwischen den Tagen und überdecken sich nicht mehr." } },
 	-- New entries go here, at the end.
 }
