@@ -70,6 +70,7 @@ check(A.MoneyText(25080) == "2g 50s 80c" and A.MoneyText(1500) == "15s" and A.Mo
 
 ---------------------------------------------------------------------------
 section("WhyPoor? alerts: the setting")
+WP.db.scanNotes = false -- (the scan notes have their own test: whypoor_prices.lua)
 check(WP.defaults.moveAlerts == true and WP.defaults.movePct == 30 and WP.defaults.alertSound == false
 	and WP.db.moveAlerts == true and WP.db.movePct == 30, "on by default: moves of 30%; no sound")
 check(REGISTERED_SETTINGS.LefthyTools_whypoor_moveAlerts and REGISTERED_SETTINGS.LefthyTools_whypoor_movePct

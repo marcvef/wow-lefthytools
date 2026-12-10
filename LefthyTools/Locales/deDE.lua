@@ -1681,6 +1681,15 @@ L["from %s (%d)"] = "von %s (%d)"
 L["Click: its quest · Right-click: map pin"] = "Klick: seine Quest · Rechtsklick: Kartenmarkierung"
 
 -- WhyPoor?: module, settings and slash command (WhyPoor.lua)
+L["Tell me about auction house scans"] = "Über Auktionshaus-Scans informieren"
+L["A short chat line when a whole auction house scan starts and when it is done, when you close the auction house, and when the next scan is possible if the game's 15-minute limit still holds."] =
+	"Eine kurze Chatzeile, wenn ein kompletter Auktionshaus-Scan beginnt und fertig ist, wenn du das Auktionshaus schließt und wann der nächste Scan möglich ist, falls das 15-Minuten-Limit des Spiels noch gilt."
+L["in %d min (%s)"] = "in %d Min. (%s)"
+L["Auction house: the next full scan is possible %s."] = "Auktionshaus: Der nächste komplette Scan ist möglich %s."
+L["Auction house: scan done (%d items)."] = "Auktionshaus: Scan fertig (%d Items)."
+L["Auction house: scanning..."] = "Auktionshaus: Scan läuft ..."
+L["Auction house closed, scan cancelled."] = "Auktionshaus geschlossen, Scan abgebrochen."
+L["Auction house closed."] = "Auktionshaus geschlossen."
 L["Scan the whole auction house when it opens"] = "Ganzes Auktionshaus beim Öffnen scannen"
 L["Opening the auction house reads all its listings at once, a little each frame, when the game allows that again (every 15 minutes). The prices give the Market tab's deals and the ideas' auction house prices. Off: only Margins' scan button scans."] =
 	"Beim Öffnen des Auktionshauses werden alle Angebote auf einmal gelesen, ein bisschen pro Frame, wenn das Spiel es wieder erlaubt (alle 15 Minuten). Die Preise liefern die Deals im Markt-Tab und die Auktionshaus-Preise der Ideen. Aus: nur der Scan-Button von Margins scannt."

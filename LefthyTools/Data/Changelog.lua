@@ -752,5 +752,8 @@ ns.CHANGELOG = {
 	{ id = 248, module = "whypoor",
 		en = { "Alt chart: bars no longer overlap", "The bars in the Alt chart are sized from the real gap between days, so they never clip each other." },
 		de = { "Alt-Chart: Balken überlappen nicht mehr", "Die Balken im Alt-Chart richten sich nach dem echten Abstand zwischen den Tagen und überdecken sich nicht mehr." } },
+	{ id = 249, module = "whypoor",
+		en = { "Auction house scan notes", "WhyPoor? now says in chat when a whole auction house scan starts and when it is done, when you close the auction house, and when the next scan is possible (the game allows one every 15 minutes). Option: Tell me about auction house scans (on by default)." },
+		de = { "Hinweise zu Auktionshaus-Scans", "WhyPoor? sagt jetzt im Chat, wenn ein kompletter Auktionshaus-Scan beginnt und fertig ist, wenn du das Auktionshaus schließt und wann der nächste Scan möglich ist (das Spiel erlaubt einen alle 15 Minuten). Option: Über Auktionshaus-Scans informieren (standardmäßig an)." } },
 	-- New entries go here, at the end.
 }

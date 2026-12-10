@@ -27,6 +27,7 @@ local M = LT:NewModule("whypoor", {
 		minimapAngle = 120,   -- degrees, 0 = right, counter-clockwise
 		sharePrices = true,   -- share auction house prices with friends (Beacon) and use theirs
 		autoScan = true,      -- the whole auction house scanned when it opens (when the game allows one again)
+		scanNotes = true,     -- chat lines when an auction house scan starts, finishes or can't start yet (Prices.lua)
 		craftButton = true,   -- a "Margins" button on the profession window (Crafting.lua)
 		moveAlerts = true,    -- price alerts: a line in chat when a watched item moved movePct or more in a day (Alerts.lua)
 		movePct = 30,
@@ -195,6 +196,8 @@ function M:BuildOptions(o)
 	o:Header(L["Auction house"])
 	o:Checkbox("autoScan", L["Scan the whole auction house when it opens"],
 		L["Opening the auction house reads all its listings at once, a little each frame, when the game allows that again (every 15 minutes). The prices give the Market tab's deals and the ideas' auction house prices. Off: only Margins' scan button scans."])
+	o:Checkbox("scanNotes", L["Tell me about auction house scans"],
+		L["A short chat line when a whole auction house scan starts and when it is done, when you close the auction house, and when the next scan is possible if the game's 15-minute limit still holds."])
 	o:Header(L["Item tooltips"])
 	o:Checkbox("priceTip", L["Price trend in item tooltips"],
 		L["Item tooltips get a short auction house trend line and a red warning when the newest price is more than a day old. Holding Alt shows a panel at the side with the price chart of the last 30 days and the listed counts under it. Works for every item with prices, watched or not."])

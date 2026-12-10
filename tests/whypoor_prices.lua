@@ -399,6 +399,8 @@ check(WPdb.autoScan == true, "on by default")
 DB().replicated = time() - 1000
 AH_REPLICATE_NONE = false
 local asked = AH_REPLICATES
+local noteLines, oldPrint = {}, print
+print = function(...) noteLines[#noteLines + 1] = table.concat({ ... }, " ") end
 Fire("AUCTION_HOUSE_SHOW")
 Wait(0.1)
 check(AH_REPLICATES == asked + 1 and P.Status().running and P.Status().kind == "replicate", "opened: the whole auction house asked for at once")
@@ -413,9 +415,16 @@ end
 check(not P.Status().running and readingSeen, "read (its status says how far), then done")
 Fire("AUCTION_HOUSE_CLOSED")
 Wait(0.1)
+local joined = table.concat(noteLines, " | ")
+check(joined:find("scanning", 1, true) and joined:find("scan done", 1, true) and joined:find("closed", 1, true), "notes: scanning, done, closed")
+check(WPdb.scanNotes == true, "scan notes on by default")
+noteLines = {}
 asked = AH_REPLICATES
 Fire("AUCTION_HOUSE_SHOW")
 Wait(0.5)
+joined = table.concat(noteLines, " | ")
+check(joined:find("next full scan is possible in", 1, true), "within 15 minutes: says when the next scan is possible")
+print = oldPrint
 check(AH_REPLICATES == asked and not P.Status().running and P.Status().nextFull > time(), "opened again within 15 minutes: not asked, the next one's time known")
 Fire("AUCTION_HOUSE_CLOSED")
 Wait(0.1)

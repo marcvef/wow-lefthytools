@@ -305,6 +305,8 @@ while there's nothing to do):
   (`numOwnerItems`, `containsOwnerItem`), and the listed quantity; no rows: none listed; no answer in 3 s: the
   price stays. Gear is searched with its item level (`GetDetailedItemLevelInfo`, else `P.levelHint`: Margins'
   recipe's). Margins' recipe checks and its fallback use this.
+- **Scan notes** (setting `scanNotes`, on): `P.Note` prints a short chat line when a full scan starts, finishes (`P.Finish`),
+  when the house closes after a note, and (autoScan on) when the 15-minute limit blocks the scan: when the next one is possible.
 - **On opening** (`AUCTION_HOUSE_SHOW` sets `P.autoScan`; the driver's next tick, never in a fight): a whole scan
   (`P.ScanFull()`) when WhyPoor? is on, its setting `autoScan` (on) and the game allows one again; Margins alone
   scans only when its button asks, as before. `P.Status()` says what's going on (`running`, `kind`, `waiting`

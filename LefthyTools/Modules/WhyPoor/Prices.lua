@@ -1,5 +1,6 @@
 local _, ns = ...
 local LT = ns.LT
+local L = ns.L
 local W = ns.WhyPoor or {}
 ns.WhyPoor = W
 
@@ -839,6 +840,21 @@ function P.Resume(co, ...)
 	return coroutine.status(co) ~= "dead"
 end
 
+-- A short chat line about the auction house scans (setting scanNotes, on by default).
+function P.Note(msg)
+	local m = W.module
+	if m and m.enabled and type(m.db) == "table" and m.db.scanNotes ~= false then
+		P.noted = true
+		LT.Print(msg, "WhyPoor?")
+	end
+end
+
+-- The wait until the game allows the next full scan: "in 7 min (14:32)".
+local function WaitText(at)
+	local mins = math.max(1, math.ceil((at - time()) / 60))
+	return L["in %d min (%s)"]:format(mins, date("%H:%M", at))
+end
+
 function P.Tick()
 	if P.merchantDue then
 		P.ReadMerchant()
@@ -874,7 +890,12 @@ function P.Tick()
 		P.autoScan = false
 		local m = W.module
 		if P.ahOpen and m and m.enabled and type(m.db) == "table" and m.db.autoScan ~= false then
-			P.ScanFull()
+			if not P.ScanFull() then
+				local can, at = P.CanReplicate()
+				if not can and not P.scan then
+					P.Note(L["Auction house: the next full scan is possible %s."]:format(WaitText(at)))
+				end
+			end
 		end
 	end
 	if P.ownedAsk and P.ahOpen and not fight and not (P.scan and P.scan.inflight) then
@@ -1022,6 +1043,9 @@ function P.Finish(scan)
 	if P.scan == scan then
 		P.scan = nil
 	end
+	if scan.kind == "replicate" and scan.committing then
+		P.Note(L["Auction house: scan done (%d items)."]:format(scan.n or 0))
+	end
 	P.Changed()
 	if W.Alerts and W.Alerts.Scanned then LT.Guard("W.Alerts.Scanned", W.Alerts.Scanned, scan) end -- (Alerts.lua)
 end
@@ -1060,6 +1084,7 @@ function P.ScanFull(fallback)
 	P.Saved().replicated = time()
 	P.scan = { kind = "replicate", waiting = true, sent = GetTime(), total = 0, done = 0, fallback = fallback,
 		key = P.openKey or P.HomeKey() }
+	P.Note(L["Auction house: scanning..."])
 	P.Wake()
 	P.Changed()
 	return true
@@ -2473,6 +2498,10 @@ P.events:SetScript("OnEvent", function(_, event, a, b, c)
 		P.Wake()
 	elseif event == "AUCTION_HOUSE_CLOSED" then
 		P.ahOpen, P.ownedAsk = false, false
+		if P.noted then
+			P.noted = false
+			P.Note(scan and not scan.committing and L["Auction house closed, scan cancelled."] or L["Auction house closed."])
+		end
 		P.Changed()
 		if scan then
 			P.Wake() -- (the driver ends it)
