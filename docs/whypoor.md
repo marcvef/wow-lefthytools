@@ -27,6 +27,7 @@ anything wrong.
 | `Highlights.lua` | the dashboard's Highlights page: items skyrocketing, falling, scarce, flooded or under their usual price | `W.Highlights` = `Hl` |
 | `Crafting.lua` | the window's Crafting tab (the crafting margins), the profession window's Margins button | `W.Crafting` = `Cf` |
 | `Stocks.lua` | the window's Stocks tab: a watch list of items, a search with instant suggestions (a name index), each item's price over time | `W.Stocks` = `St` |
+| `Tooltip.lua` | item tooltips (opt-in `priceTip`): a trend line, a red warning when the newest price is over a day old, and with Alt a price chart panel at the side | `W.Tip` = `Tp` |
 | `Alerts.lua` | price alerts for watched items: one line in chat after your scans (under or over a price, a big move in a day); set in the Stocks tab's details | `W.Alerts` = `A` |
 
 Data add-on: `LefthyTools_MoneyData/` (GPL v3 like its source, CMaNGOS Classic DB, as
@@ -983,6 +984,21 @@ pop-ups, nothing in tooltips or bags; informational only.
   `/whypoor alerts on` / `off`: the setting.
 - Not done: a mark on the Stocks rows of items with alerts (it needs Stocks.lua's `T.Fill`; `A.Has(item)` is there for
   it).
+
+### Item tooltips (Tooltip.lua)
+
+Setting **Price trend in item tooltips** (`priceTip`, off by default). A post-call on item tooltips (GameTooltip only)
+reads the saved prices (`P.Get`, `P.History`); an item never seen on the auction house gets nothing.
+- `Tp.Lines(item, altDown)`: "AH 50s 0c  +12% (6d)  low" (the move since the oldest daily low within 7 days, "low"/"high"
+  at 15% or more under/over the usual price), a red "Price data outdated (N days)" when the newest price (own or a
+  friend's, `get.seen`) is over a day old (localized: `L[...]`, German "Preisdaten veraltet (N Tage)"), and without
+  Alt a grey hint.
+- Alt held: a panel (`LefthyToolsWhyPoorTipPanel`) on the tooltip's right (left near the screen's edge): the price line
+  of the last 30 days (`Ch.Points`, cut to 30 buckets), the usual price dotted, the listed counts as bars (orange where
+  fewer than in the bucket before, blue otherwise); no days of supply. Built only while Alt is held, from pools made
+  once, redrawn only when the item or `P.Revision()` changed.
+- Cost: off, nothing; on, one `MODIFIER_STATE_CHANGED` registration only while an item tooltip with prices is up
+  (the handler only looks for Alt, then `RefreshData` and `Tp.Update`). Test: tests/whypoor_tooltip.lua.
 
 ### Charts (Chart.lua)
 

@@ -2504,3 +2504,20 @@ L["Not known yet whether you have it: talk to any flight master once."] =
 	"Noch nicht bekannt, ob du ihn hast: sprich einmal mit einem Flugmeister."
 L["Flight points on the map: which ones you know"] =
 	"Flugpunkte auf der Karte: welche du kennst"
+-- WhyPoor?: item tooltips (Tooltip.lua)
+L["Item tooltips"] = "Item-Tooltips"
+L["Price trend in item tooltips"] = "Preistrend in Item-Tooltips"
+L["Item tooltips get a short auction house trend line and a red warning when the newest price is more than a day old. Holding Alt shows a panel at the side with the price chart of the last 30 days and the listed counts under it. Works for every item with prices, watched or not."] =
+	"Item-Tooltips bekommen eine kurze Preistrend-Zeile vom Auktionshaus und eine rote Warnung, wenn der neueste Preis über einen Tag alt ist. Mit gedrückter Alt-Taste erscheint seitlich ein Panel mit dem Preischart der letzten 30 Tage und den eingestellten Mengen darunter. Funktioniert für jedes Item mit Preisen, auch ohne Watchlist."
+L["AH %s"] = "AH %s"
+L["AH: none listed"] = "AH: keins eingestellt"
+L["%dd"] = "%d T"
+L["Price data outdated (1 day)"] = "Preisdaten veraltet (1 Tag)"
+L["Price data outdated (%d days)"] = "Preisdaten veraltet (%d Tage)"
+L["Hold Alt for price history"] = "Alt halten für den Preisverlauf"
+L["price history"] = "Preisverlauf"
+L["Last %d days"] = "Letzte %d Tage"
+L["now %s"] = "jetzt %s"
+L["usual %s"] = "üblich %s"
+L["|cffff9f3dListed fewer|r   |cff4a90e2Listed the same or more|r   (bars: how many were listed)"] =
+	"|cffff9f3dWeniger eingestellt|r   |cff4a90e2Gleich viele oder mehr|r   (Balken: eingestellte Menge)"

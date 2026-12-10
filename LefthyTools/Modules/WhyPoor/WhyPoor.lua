@@ -31,6 +31,7 @@ local M = LT:NewModule("whypoor", {
 		moveAlerts = true,    -- price alerts: a line in chat when a watched item moved movePct or more in a day (Alerts.lua)
 		movePct = 30,
 		alertSound = false,   -- a short sound with the alerts' line
+		priceTip = false,     -- item tooltips: a trend line, a warning for old prices, Alt: a price chart panel (Tooltip.lua)
 		window = {},          -- shown, left, top, tab (Window.lua)
 	},
 })
@@ -154,6 +155,9 @@ function W.Changed()
 	if W.Chart and W.Chart.SettingsChanged then
 		LT.Guard("WhyPoor.chart", W.Chart.SettingsChanged)
 	end
+	if W.Tip and W.Tip.SettingsChanged then
+		LT.Guard("WhyPoor.tip", W.Tip.SettingsChanged)
+	end
 	W.UpdateMinimapButton()
 end
 
@@ -181,6 +185,9 @@ function M:BuildOptions(o)
 	o:Header(L["Auction house"])
 	o:Checkbox("autoScan", L["Scan the whole auction house when it opens"],
 		L["Opening the auction house reads all its listings at once, a little each frame, when the game allows that again (every 15 minutes). The prices give the Market tab's deals and the ideas' auction house prices. Off: only Margins' scan button scans."])
+	o:Header(L["Item tooltips"])
+	o:Checkbox("priceTip", L["Price trend in item tooltips"],
+		L["Item tooltips get a short auction house trend line and a red warning when the newest price is more than a day old. Holding Alt shows a panel at the side with the price chart of the last 30 days and the listed counts under it. Works for every item with prices, watched or not."])
 	o:Header(L["Friends"])
 	o:Checkbox("sharePrices", L["Share auction house prices with friends"],
 		L["Your auction house prices go to your Beacon friends with LefthyTools, and theirs come to you, marked as theirs. Friends on your auction house also send you their scans of the items on your watch list (and you yours of theirs), so your charts fill in the hours you weren't there. Needs Beacon."])
