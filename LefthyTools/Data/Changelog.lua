@@ -737,5 +737,8 @@ ns.CHANGELOG = {
 	{ id = 243, module = "whypoor",
 		en = { "Price trend in item tooltips", "New option in WhyPoor? (on by default): item tooltips get a short auction house trend line and a red warning when the newest price is over a day old. Hold Alt for a panel with the price chart of the last 30 days and how many were listed." },
 		de = { "Preistrend in Item-Tooltips", "Neue Option in WhyPoor? (standardmäßig an): Item-Tooltips bekommen eine kurze Preistrend-Zeile vom Auktionshaus und eine rote Warnung, wenn der neueste Preis über einen Tag alt ist. Mit Alt erscheint ein Panel mit dem Preischart der letzten 30 Tage und den eingestellten Mengen." } },
+	{ id = 244, module = "whypoor",
+		en = { "Tooltip chart: time axis, tidy layout", "The Alt price chart in item tooltips now has time labels (days, or hours for a short span). The background covers the whole chart, and the listed bars no longer stick out or hide the legend." },
+		de = { "Tooltip-Chart: Zeitachse, Layout", "Der Alt-Preischart in Item-Tooltips hat jetzt Zeitbeschriftungen (Tage, bei kurzer Spanne Stunden). Der Hintergrund deckt das ganze Chart ab, und die Mengenbalken ragen nicht mehr heraus und verdecken die Legende nicht mehr." } },
 	-- New entries go here, at the end.
 }

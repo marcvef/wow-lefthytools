@@ -23,9 +23,9 @@ local DAY = 86400
 local DAYS = 30            -- the panel's span at most
 local BUCKETS = 30         -- the points the panel's line and bars are cut to
 local TREND_DAYS = 7
-local W_PANEL, H_PANEL = 380, 262
+local W_PANEL, H_PANEL = 380, 284
 local PLOT_L, PLOT_R, PLOT_T, PLOT_H = 44, 8, 52, 128
-local BAR_H, BAR_GAP = 46, 22
+local BAR_H, BAR_GAP = 46, 26 -- (the gap holds the time labels)
 local ORANGE, BLUE = { 1, 0.62, 0.24 }, { 0.29, 0.56, 0.89 }
 
 local function Num(v)
@@ -183,11 +183,19 @@ local function Build()
 	f.plot = CreateFrame("Frame", nil, f)
 	f.plot:SetPoint("TOPLEFT", PLOT_L, -PLOT_T)
 	f.plot:SetSize(W_PANEL - PLOT_L - PLOT_R, PLOT_H + BAR_GAP + BAR_H)
+	f.back = f.plot:CreateTexture(nil, "BACKGROUND")
+	f.back:SetAllPoints()
+	f.back:SetColorTexture(1, 1, 1, 0.035)
 	f.legend = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	f.legend:SetPoint("BOTTOMLEFT", 11, 8)
 	f.legend:SetTextColor(0.6, 0.63, 0.67)
 	f:Hide()
 	return f
+end
+
+local function Ch_Ticks(a, b, n)
+	local Ch = W.Chart
+	return Ch and Ch.Ticks and Ch.Ticks(a, b, n) or {}
 end
 
 -- Draws the item's series; false when there is nothing to draw.
@@ -218,7 +226,9 @@ local function Draw(f, item)
 	lo, hi = math.max(0, lo - pad), hi + pad
 	local pw = W_PANEL - PLOT_L - PLOT_R
 	local t0, t1 = points[1].t, points[#points].t
-	local function X(t) return (t - t0) / (t1 - t0) * pw end
+	local bw = math.max(2, pw / #points - 2)
+	local inset = math.max(5, math.ceil(bw / 2) + 1) -- (the first and last bar and the dot stay inside the background)
+	local function X(t) return inset + (t - t0) / (t1 - t0) * (pw - 2 * inset) end
 	local function Y(v) return (v - lo) / (hi - lo) * PLOT_H + BAR_H + BAR_GAP end
 	local plot = f.plot
 
@@ -273,7 +283,6 @@ local function Draw(f, item)
 		top = math.max(top, p.qty or 0)
 	end
 	local bars = Pools(f, "bar", #points, function() return plot:CreateTexture(nil, "ARTWORK") end)
-	local bw = math.max(2, pw / #points - 2)
 	for i, p in ipairs(points) do
 		local q = p.qty or 0
 		local c = (i > 1 and q < (points[i - 1].qty or 0)) and ORANGE or BLUE
@@ -281,6 +290,27 @@ local function Draw(f, item)
 		bars[i]:SetSize(bw, math.max(1, top > 0 and BAR_H * q / top or 1))
 		bars[i]:ClearAllPoints()
 		bars[i]:SetPoint("BOTTOM", plot, "BOTTOMLEFT", X(p.t), 0)
+	end
+
+	-- time labels in the gap above the bars: hours for a day or two, else days
+	local ticks = Ch_Ticks(t0, t1, 5)
+	local xl = Pools(f, "xlab", #ticks, function()
+		local fs = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		fs:SetTextColor(0.6, 0.63, 0.67)
+		return fs
+	end)
+	local lastRight
+	for i, tk in ipairs(ticks) do
+		local x = X(tk.t)
+		xl[i]:SetText(tk.text)
+		local half = (xl[i]:GetStringWidth() or 0) / 2
+		if x - half < 0 or x + half > pw or (lastRight and x - half < lastRight + 4) then
+			xl[i]:Hide()
+		else
+			xl[i]:ClearAllPoints()
+			xl[i]:SetPoint("TOP", plot, "BOTTOMLEFT", x, BAR_H + BAR_GAP - 4)
+			lastRight = x + half
+		end
 	end
 	f.legend:SetText(L["|cffff9f3dListed fewer|r   |cff4a90e2Listed the same or more|r   (bars: how many were listed)"])
 	return true

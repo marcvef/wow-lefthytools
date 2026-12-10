@@ -995,7 +995,7 @@ reads the saved prices (`P.Get`, `P.History`); an item never seen on the auction
   Alt a grey hint.
 - Alt held: a panel (`LefthyToolsWhyPoorTipPanel`) on the tooltip's right (left near the screen's edge): the price line
   of the last 30 days (`Ch.Points`, cut to 30 buckets), the usual price dotted, the listed counts as bars (orange where
-  fewer than in the bucket before, blue otherwise); no days of supply. Built only while Alt is held, from pools made
+  fewer than in the bucket before, blue otherwise); no days of supply; time labels under the price (`Ch.Ticks`: days, hours for a short span), the bars and the dot inset so the background covers them. Built only while Alt is held, from pools made
   once, redrawn only when the item or `P.Revision()` changed.
 - Cost: off, nothing; on, one `MODIFIER_STATE_CHANGED` registration only while an item tooltip with prices is up
   (the handler only looks for Alt, then `RefreshData` and `Tp.Update`). Test: tests/whypoor_tooltip.lua.
