@@ -158,12 +158,12 @@ function P.Decode(text)
 	end
 	local e, first = { days = {} }, true
 	for part in text:gmatch("[^;]+") do
-		local a, b, c = part:match("^(%w*),(%w*),(%w*)$")
+		local a, b, c, dist = part:match("^(%w*),(%w*),(%w*),?([%w:]*)$")
 		if first then
 			e.seen, e.low, e.qty = N36(a), N36(b), N36(c) or 0
 			first = false
 		elseif N36(a) and N36(b) then
-			e.days[#e.days + 1] = { N36(a), N36(b), N36(c) or 0 }
+			e.days[#e.days + 1] = { N36(a), N36(b), N36(c) or 0, dist ~= "" and dist or nil }
 		end
 	end
 	return e.seen and e or nil
@@ -172,9 +172,125 @@ end
 function P.Encode(e)
 	local parts = { P.B36(e.seen) .. "," .. (e.low and P.B36(e.low) or "") .. "," .. P.B36(e.qty or 0) }
 	for _, d in ipairs(e.days) do
-		parts[#parts + 1] = P.B36(d[1]) .. "," .. P.B36(d[2]) .. "," .. P.B36(d[3] or 0)
+		parts[#parts + 1] = P.B36(d[1]) .. "," .. P.B36(d[2]) .. "," .. P.B36(d[3] or 0) .. (d[4] and ("," .. d[4]) or "")
 	end
 	return table.concat(parts, ";")
+end
+
+---------------------------------------------------------------------------
+-- A day's listing distribution (from a full scan: every listing's unit price and how many it holds)
+---------------------------------------------------------------------------
+
+-- Of listings pp[i] (unit price) x pc[i] (count): { min, q1, med, q3 (weighted by count), wh (the highest price within
+-- q3 + 1.5 x (q3 - q1)), max, mean (weighted), n (listings), out (prices above that fence, highest first, 3 at most,
+-- the first is max) }, whole copper. nil: no listings.
+function P.Dist(pp, pc)
+	local n = #pp
+	if n == 0 then
+		return nil
+	end
+	local idx, total, sum = {}, 0, 0
+	for i = 1, n do
+		idx[i] = i
+		total = total + pc[i]
+		sum = sum + pp[i] * pc[i]
+	end
+	table.sort(idx, function(a, b) return pp[a] < pp[b] end)
+	local function Q(q)
+		local target, cum = q * total, 0
+		for _, i in ipairs(idx) do
+			cum = cum + pc[i]
+			if cum >= target then
+				return pp[i]
+			end
+		end
+		return pp[idx[n]]
+	end
+	local q1, med, q3 = Q(0.25), Q(0.5), Q(0.75)
+	local fence = q3 + 1.5 * (q3 - q1)
+	local d = { min = pp[idx[1]], q1 = q1, med = med, q3 = q3, max = pp[idx[n]], mean = sum / total, n = n, out = {} }
+	d.wh = d.max
+	for k = n, 1, -1 do
+		local v = pp[idx[k]]
+		if v > fence then
+			if v ~= d.out[#d.out] and #d.out < 3 then
+				d.out[#d.out + 1] = v
+			end
+		else
+			d.wh = v
+			break
+		end
+	end
+	for _, k in ipairs({ "min", "q1", "med", "q3", "wh", "max", "mean" }) do
+		d[k] = math.floor(d[k] + 0.5)
+	end
+	for i, v in ipairs(d.out) do
+		d.out[i] = math.floor(v + 0.5)
+	end
+	return d
+end
+
+-- A distribution as text, differences along the way up (small numbers): min:q1-min:med-q1:q3-med:wh-q3:max-wh
+-- (empty: none above the fence) and, when full, :mean-min:n:the next outliers as max-o (the items store keeps the
+-- short form, a watched item's daily the full one).
+function P.DistText(d, full)
+	if not d then
+		return nil
+	end
+	local function B(v)
+		return v > 0 and P.B36(v) or ""
+	end
+	local parts = { P.B36(d.min), B(d.q1 - d.min), B(d.med - d.q1), B(d.q3 - d.med), B(d.wh - d.q3), B(d.max - d.wh) }
+	if full then
+		parts[7], parts[8] = B(math.max(0, d.mean - d.min)), B(d.n)
+		for i = 2, 3 do
+			parts[7 + i] = d.out[i] and B(d.max - d.out[i]) or ""
+		end
+		while parts[#parts] == "" do
+			parts[#parts] = nil
+		end
+	end
+	return table.concat(parts, ":")
+end
+
+-- Its text as { min, q1, med, q3, wh, max, mean (nil: not kept), n (nil), out (outliers highest first: max first when
+-- above the fence) } (nil: broken).
+function P.DecodeDist(text)
+	if type(text) ~= "string" or text == "" then
+		return nil
+	end
+	local f, pos = {}, 1
+	while true do
+		local s = text:find(":", pos, true)
+		f[#f + 1] = N36(text:sub(pos, (s or 0) - 1)) or 0
+		if not s then
+			break
+		end
+		pos = s + 1
+	end
+	if #f < 6 or not N36(text:match("^(%w+)")) then
+		return nil
+	end
+	local d = { min = f[1] }
+	d.q1 = d.min + f[2]
+	d.med = d.q1 + f[3]
+	d.q3 = d.med + f[4]
+	d.wh = d.q3 + f[5]
+	d.max = d.wh + f[6]
+	d.out = {}
+	if d.max > d.wh then
+		d.out[1] = d.max
+		for i = 9, 10 do
+			if f[i] and f[i] > 0 and d.max - f[i] > d.wh then
+				d.out[#d.out + 1] = d.max - f[i]
+			end
+		end
+	end
+	if #f >= 7 then
+		d.mean = d.min + f[7]
+		d.n = f[8] and f[8] > 0 and f[8] or nil
+	end
+	return d
 end
 
 -- "<day>,<a>,<b>;..." lists (flow, own): { { day, a, b }, ... }, only days of the last DAYS.
@@ -321,7 +437,7 @@ function P.Entry(key, item)
 end
 
 -- A new scan's answer for an item: the last scan, and the day's lowest. Gives the new text.
-function P.Merge(e, t, low, qty)
+function P.Merge(e, t, low, qty, dist)
 	e = e or { days = {} }
 	e.seen, e.low, e.qty = t, low, qty or 0
 	local today, kept = P.Today(t), {}
@@ -336,9 +452,9 @@ function P.Merge(e, t, low, qty)
 	end
 	if low then
 		if hit then
-			hit[2], hit[3] = math.min(hit[2], low), qty or 0
+			hit[2], hit[3], hit[4] = math.min(hit[2], low), qty or 0, dist or hit[4]
 		else
-			table.insert(kept, 1, { today, low, qty or 0 })
+			table.insert(kept, 1, { today, low, qty or 0, dist })
 		end
 	end
 	table.sort(kept, function(a, b) return a[1] > b[1] end)
@@ -1005,12 +1121,13 @@ function P.ReadAll(scan)
 			owner = Text(owner) or ""
 			local f = found[item]
 			if not f then
-				f = { q = 0 }
+				f = { q = 0, pp = {}, pc = {} }
 				found[item] = f
 			end
 			f.q = f.q + count
 			if not LT.Names.IsMine(owner ~= "" and owner or nil) then
 				f.p = math.min(f.p or math.huge, buyout / count)
+				f.pp[#f.pp + 1], f.pc[#f.pc + 1] = buyout / count, count
 			end
 			if track and tracked < SIGS_MAX then
 				local band = Number(LT.Value(left, i - 1))
@@ -1051,12 +1168,15 @@ function P.Commit(scan, found, sigs)
 	local watch = P.WatchSet() -- (once: a set lookup per item)
 	for item, f in pairs(found) do
 		local low = Whole(f.p)
+		local dist = low and f.pp and P.Dist(f.pp, f.pc) -- (the others' listings, like the lowest)
 		if watch[item] then
-			P.Record(h, item, t, low, f.q)
+			P.Record(h, item, t, low, f.q, nil, P.DistText(dist, true))
 		end
-		items[item] = P.Merge(P.Decode(items[item]), t, low, f.q)
-		k = k + 1
-		if k % STEP == 0 then
+		items[item] = P.Merge(P.Decode(items[item]), t, low, f.q, P.DistText(dist))
+		k = k + 1 + math.floor(#(f.pp or "") / 200) -- (sorting a long list counts for more)
+		f.pp, f.pc = nil, nil -- (nothing left to read)
+		if k >= STEP then
+			k = 0
 			P.Yield()
 		end
 	end
@@ -1352,12 +1472,12 @@ end
 -- A day's entry: { day, open, high, low, close, qty, at (seconds into the day; nil: not known), who (the day's
 -- last scan was this friend's; nil: mine) }.
 function P.DayEntry(part)
-	local a, b, c, d, e, f, g, w = (part or ""):match("^(%w+),(%w*),(%w*),(%w+),(%w*),(%w*),(%w*),?(%w*)$")
+	local a, b, c, d, e, f, g, w, dist = (part or ""):match("^(%w+),(%w*),(%w*),(%w+),(%w*),(%w*),(%w*),?(%w*),?([%w:]*)$")
 	local day, low = N36(a), N36(d)
 	if not (day and low) then
 		return nil
 	end
-	return { day, N36(b) or low, N36(c) or low, low, N36(e) or low, N36(f) or 0, N36(g), N36(w) }
+	return { day, N36(b) or low, N36(c) or low, low, N36(e) or low, N36(f) or 0, N36(g), N36(w), dist ~= "" and dist or nil }
 end
 
 function P.DayText(d)
@@ -1366,7 +1486,8 @@ function P.DayText(d)
 		return v and v ~= low and P.B36(v) or ""
 	end
 	return table.concat({ P.B36(d[1]), Or(d[2]), Or(d[3]), P.B36(low), Or(d[5]), P.B36(d[6] or 0),
-		d[7] and P.B36(d[7]) or "" }, ",") .. (d[8] and ("," .. P.B36(d[8])) or "")
+		d[7] and P.B36(d[7]) or "" }, ",") .. (d[9] and ("," .. (d[8] and P.B36(d[8]) or "") .. "," .. d[9])
+		or (d[8] and ("," .. P.B36(d[8])) or ""))
 end
 
 -- scans[item]'s points: { { t, low, qty, who (nil: mine) }, ... } newest first (broken ones left out).
@@ -1400,7 +1521,7 @@ function P.ItemDays(e)
 	local list = {}
 	local seenDay = e.seen and P.Today(e.seen)
 	for _, d in ipairs(e.days or {}) do
-		list[#list + 1] = { d[1], d[2], d[2], d[2], d[2], d[3] or 0, d[1] == seenDay and e.seen - d[1] * DAY or nil }
+		list[#list + 1] = { d[1], d[2], d[2], d[2], d[2], d[3] or 0, d[1] == seenDay and e.seen - d[1] * DAY or nil, nil, d[4] }
 	end
 	table.sort(list, function(a, b) return a[1] > b[1] end)
 	return list
@@ -1527,7 +1648,7 @@ end
 -- A watched item's price at t in a house (low nil: none listed, nothing kept; who: a friend's scan, an index into
 -- the house's who, see P.Who; nil: mine): a scan point (P.AddPoint) and, if it went in, its day (P.AddDay). Mine
 -- come in time order and land at the texts' heads: the same work however long the history. Gives whether it went in.
-function P.Record(h, item, t, low, qty, who)
+function P.Record(h, item, t, low, qty, who, dist)
 	if not low then
 		return false
 	end
@@ -1540,7 +1661,7 @@ function P.Record(h, item, t, low, qty, who)
 		return false
 	end
 	h.scans[item] = text
-	h.daily[item] = P.AddDay(h.daily[item], t, low, qty, who)
+	h.daily[item] = P.AddDay(h.daily[item], t, low, qty, who, dist)
 	return true
 end
 
@@ -1599,10 +1720,10 @@ end
 -- low over every scan, mine and friends'; the close, count and time of the day's newest scan (a friend's only when
 -- it's newer than the day's last, never at the same time as mine), and whose that was. The open stays the day's
 -- first known. Walks only the days newer than it.
-function P.AddDay(text, t, low, qty, who)
+function P.AddDay(text, t, low, qty, who, dist)
 	local day = P.Today(t)
 	local at = t - day * DAY
-	local new = { day, low, low, low, low, qty, at, who }
+	local new = { day, low, low, low, low, qty, at, who, dist }
 	if type(text) ~= "string" or text == "" then
 		return P.DayText(new)
 	end
@@ -1618,6 +1739,7 @@ function P.AddDay(text, t, low, qty, who)
 			if not d[7] or at > d[7] or (at == d[7] and not who) then
 				d[5], d[6], d[7], d[8] = low, qty, at, who
 			end
+			d[9] = dist or d[9] -- (a full scan's listings of mine: the day's last one)
 			return text:sub(1, s - 1) .. P.DayText(d) .. text:sub(e + 1)
 		elseif d and d[1] < day then
 			return text:sub(1, s - 1) .. P.DayText(new) .. ";" .. text:sub(s)
@@ -1742,11 +1864,72 @@ function P.Series(item, from, to)
 		local t = day * DAY + (d[7] or NOON)
 		if t >= from and t <= to then
 			points[#points + 1] = { t = t, price = d[4], qty = d[6], open = d[2], high = d[3], low = d[4], close = d[5],
-				from = P.WhoName(h, d[8]) }
+				from = P.WhoName(h, d[8]), dist = P.DecodeDist(d[9]) }
 		end
 	end
 	table.sort(points, function(a, b) return a.t < b.t end)
 	return points, "day"
+end
+
+-- An item's day distributions in my faction's house: { [day] = P.DecodeDist's table } (the long history's, the items
+-- entry's for days it hasn't). For the Alt chart.
+function P.DistByDay(item)
+	local out = {}
+	local key = P.HomeKey()
+	if type(item) ~= "number" or not key then
+		return out
+	end
+	local _, days = P.LongEntry(key, item)
+	for _, d in ipairs(days or {}) do
+		out[d[1]] = out[d[1]] or P.DecodeDist(d[9])
+	end
+	local e = P.Entry(key, item)
+	for _, d in ipairs(e and e.days or {}) do
+		if not out[d[1]] then
+			out[d[1]] = P.DecodeDist(d[4])
+		end
+	end
+	return out
+end
+
+-- How much WhyPoor? keeps (the saved variables write each entry as `[id] = "text",`: the text and about 14 more):
+-- { houses = n, stores = { { name, entries, bytes } ... } (summed over the houses), watched = { { item, bytes } ... }
+-- (biggest first), total (bytes) }. Reads the saved tables only, no decoding.
+P.STORES = { "items", "daily", "scans", "sold", "friendSold", "flow", "own", "friends" }
+
+function P.Usage()
+	local saved = P.Saved()
+	local out = { houses = 0, stores = {}, watched = {}, total = 0 }
+	if not saved then
+		return out
+	end
+	local per, by = {}, {}
+	for _, name in ipairs(P.STORES) do
+		by[name] = { name = name, entries = 0, bytes = 0 }
+		out.stores[#out.stores + 1] = by[name]
+	end
+	for _, h in pairs(type(saved.houses) == "table" and saved.houses or {}) do
+		if type(h) == "table" then
+			out.houses = out.houses + 1
+			for _, name in ipairs(P.STORES) do
+				for item, text in pairs(type(h[name]) == "table" and h[name] or {}) do
+					if type(text) == "string" then
+						local b = #text + 14
+						by[name].entries, by[name].bytes = by[name].entries + 1, by[name].bytes + b
+						out.total = out.total + b
+						if name == "daily" or name == "scans" or name == "sold" or name == "friendSold" then
+							per[item] = (per[item] or 0) + b
+						end
+					end
+				end
+			end
+		end
+	end
+	for item, b in pairs(per) do
+		out.watched[#out.watched + 1] = { item = item, bytes = b }
+	end
+	table.sort(out.watched, function(a, b) return a.bytes > b.bytes or (a.bytes == b.bytes and a.item < b.item) end)
+	return out
 end
 
 -- The contract's P.SeriesSpan: the first and last point's time known of an item here (nil, nil: none) and whether
@@ -2045,9 +2228,9 @@ function P.MergeItem(a, b)
 		for _, d in ipairs(list) do
 			local hit = byDay[d[1]]
 			if hit then
-				hit[2] = math.min(hit[2], d[2])
+				hit[2], hit[4] = math.min(hit[2], d[2]), hit[4] or d[4]
 			else
-				hit = { d[1], d[2], d[3] or 0 }
+				hit = { d[1], d[2], d[3] or 0, d[4] }
 				byDay[d[1]] = hit
 				days[#days + 1] = hit
 			end
@@ -2107,7 +2290,7 @@ function P.MergeDaily(a, b, Remap)
 					first, last = d, x
 				end
 				x[2], x[3], x[4] = first[2], math.max(x[3], d[3]), math.min(x[4], d[4])
-				x[5], x[6], x[7], x[8] = last[5], last[6], last[7], last[8]
+				x[5], x[6], x[7], x[8], x[9] = last[5], last[6], last[7], last[8], last[9] or x[9] or d[9]
 			end
 		end
 	end

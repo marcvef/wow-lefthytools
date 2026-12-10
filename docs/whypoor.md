@@ -383,6 +383,24 @@ otherwise nil.
   scans (`P.AddSold`: only the first entry read and rewritten), pruned and dropped with the rest of its history.
 - `unwatched[item] = t`: when it left the watch list.
 
+*Listing distribution* (a full scan only: a single search reads the cheapest rows, not all): `P.ReadAll` keeps each item's
+listings (unit price, count; my own left out, like the lowest) and `P.Commit` turns them into `P.Dist`: min, q1, median, q3
+(weighted by the count of each stack: the lowest price with that share of the items at or under it), the weighted mean, `wh`
+(the highest price within q3 + 1.5 x IQR), max, the number of listings and up to 3 outliers (above that fence, highest first).
+`P.DistText` writes it as base-36 differences along the way up, `min:q1-min:med-q1:q3-med:wh-q3:max-wh` (empty: 0) and, in
+the full form, `:mean-min:n:max-o2:max-o3`. The short form (about 8-14 bytes) goes into the items entry's day, a fourth
+field, `<day>,<low>,<qty>,<dist>` (every item scanned, unwatched too, 14 days like the lows); the full form (about 14-24
+bytes) into a watched item's `daily`, a ninth field after `who` (`...,<at>,<who>,<dist>`, who empty when it's mine), a day's
+newest scan's. The same day scanned again replaces it; a scan that lists none and single searches leave it. Days from before
+the feature have none (the chart draws them as the price line). `P.DecodeDist`, `P.DistByDay(item)` (the daily's, else the
+items entry's, by day) and `P.Series`' day points (`dist`) read it. `P.Usage()` / `/whypoor data` count the saved text of each
+store per house (`items`, `daily`, `scans`, `sold`, `friendSold`, `flow`, `own`, `friends`, each text plus about 14 bytes of
+the saved file's syntax) and the long history per watched item.
+
+*How long things are kept:* `items` 14 days of lows and distributions per item (an item not seen on a scan for 14 days is
+dropped); `scans` 31 days and 3000 points; `daily`, `sold` and `friendSold` 3 years (`LONG_DAYS`), an item off the watch list
+14 days; `flow`, `own` 14 days; `friends` 14 days.
+
 *Recording* (`P.Record`): a full scan's commit and every single search (`P.Store`) record a watched item's price;
 none listed records nothing. Stocks.lua changes the list without telling, so `P.WatchSet()` builds the set from
 it anew (the list is short): once per commit, then a set lookup per item, so a full scan costs nothing more per
@@ -994,8 +1012,10 @@ reads the saved prices (`P.Get`, `P.History`); an item never seen on the auction
   friend's, `get.seen`) is over a day old (localized: `L[...]`, German "Preisdaten veraltet (N Tage)"), and without
   Alt a grey hint.
 - Alt held: a panel (`LefthyToolsWhyPoorTipPanel`) on the tooltip's right (left near the screen's edge): by default one
-  box per day of the last 30 days (`Tp.Days`, from `Ch.Points` grouped by day: the box first to last price, a whisker
-  lowest to highest; fewer than two days: the line instead). Setting `priceTipLine` (off): the price line (`Ch.Points`, cut
+  box per day of the last 30 days (`Tp.Days`: `Ch.Points` grouped by day, each with `P.DistByDay`'s distribution when
+  that day has one: the box q1 to q3, a white tick at the median, a dark dot at the mean, a whisker min to `wh`, dots
+  for outliers; a day without one is a point on the price line, joined to a neighbour without; no day with one, or
+  fewer than two days: the line instead). Setting `priceTipLine` (off): the price line (`Ch.Points`, cut
   to 30 buckets) with the usual price dotted. Both: the listed counts as bars (orange where
   fewer than in the bucket before, blue otherwise); no days of supply; time labels under the price (`Ch.Ticks`: days, hours for a short span), the bars and the dot inset so the background covers them. Built only while Alt is held, from pools made
   once, redrawn only when the item or `P.Revision()` changed.

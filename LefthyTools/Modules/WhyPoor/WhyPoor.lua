@@ -199,7 +199,7 @@ function M:BuildOptions(o)
 	o:Checkbox("priceTip", L["Price trend in item tooltips"],
 		L["Item tooltips get a short auction house trend line and a red warning when the newest price is more than a day old. Holding Alt shows a panel at the side with the price chart of the last 30 days and the listed counts under it. Works for every item with prices, watched or not."])
 	o:Checkbox("priceTipLine", L["Price line instead of boxes in the Alt chart"],
-		L["The Alt chart in item tooltips shows one box per day (first to last price, a line from the lowest to the highest). Switch this on for a plain price line instead. The listed counts stay under it either way."])
+		L["The Alt chart in item tooltips shows one box per day (the middle half of the listed items, a tick at the median, whiskers to the lowest and highest price, dots for outliers). Days without that data are a point on the price line. Switch this on for a plain price line instead. The listed counts stay under it either way."])
 	o:Header(L["Friends"])
 	o:Checkbox("sharePrices", L["Share auction house prices with friends"],
 		L["Your auction house prices go to your Beacon friends with LefthyTools, and theirs come to you, marked as theirs. Friends on your auction house also send you their scans of the items on your watch list (and you yours of theirs), so your charts fill in the hours you weren't there. Needs Beacon."])
@@ -217,6 +217,7 @@ local function Help()
 	M:Print("/whypoor ideas | crafting | stocks | bags | market | goal - the window on that page")
 	M:Print("/whypoor chart <item link or #id> - the item's price chart")
 	M:Print("/whypoor dashboard - your price dashboard: charts of the items you pick")
+	M:Print("/whypoor data - how much price data WhyPoor? keeps, per store and per watched item")
 	M:Print("/whypoor highlights - the dashboard's highlights: prices skyrocketing or falling, scarce, flooded, cheap")
 	M:Print("/whypoor alerts [on | off] - your price alerts (on or off: big moves of watched items)")
 	M:Print("/whypoor goal <gold> [name] - your own money goal (/whypoor goal clear: the mount again)")
@@ -283,6 +284,24 @@ function M:OnSlashCommand(msg)
 			Ch.Open(item)
 		else
 			self:Print("/whypoor chart <item link or #id> (shift-click an item into the chat box), or a name your game knows.")
+		end
+	elseif cmd == "data" then
+		local u = W.Prices.Usage()
+		local function Size(b)
+			return b >= 1048576 and ("%.1f MB"):format(b / 1048576) or ("%.0f KB"):format(b / 1024)
+		end
+		self:Print(("data kept: %s in all (%d auction house%s)"):format(Size(u.total), u.houses, u.houses == 1 and "" or "s"))
+		for _, st in ipairs(u.stores) do
+			if st.entries > 0 then
+				self:Print(("  %s: %d items, %s"):format(st.name, st.entries, Size(st.bytes)))
+			end
+		end
+		for i, w in ipairs(u.watched) do
+			if i > 10 then
+				self:Print(("  and %d more with long history"):format(#u.watched - 10))
+				break
+			end
+			self:Print(("  %s: %s"):format(W.Prices.NameOf(w.item) or ("#" .. w.item), Size(w.bytes)))
 		end
 	elseif cmd == "dashboard" then
 		W.Chart.OpenDashboard("charts")

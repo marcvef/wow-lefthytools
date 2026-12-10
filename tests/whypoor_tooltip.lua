@@ -46,6 +46,15 @@ for d = 6, 3, -1 do
 	P.Store(key, STALE, 4000, 50, now - d * DAY)
 end
 P.Store(key, STALE, 4000, 50, now - 3 * DAY)
+-- SEEN's days with the listings' spread (as a full scan keeps them)
+do
+	local h = W.DB().prices.houses[key]
+	for d = 6, 0, -1 do
+		local lo = 5000 - d * 100
+		local dist = P.DistText(P.Dist({ lo, lo + 50, lo + 100, lo + 3000 }, { 5, 3, 2, 1 }))
+		h.items[SEEN] = P.Merge(P.Decode(h.items[SEEN]), now - d * DAY, lo, 100 - d * 5, dist)
+	end
+end
 
 local settingWas = M.db.priceTip
 
@@ -82,7 +91,7 @@ Hover(SEEN)
 local panel = _G.LefthyToolsWhyPoorTipPanel
 check(panel and panel:IsShown(), "Alt held: the panel is shown")
 local days = Tp.Days(SEEN)
-check(days and #days >= 2 and days[1].low <= days[1].high, "the box plot has days")
+check(days and #days >= 2 and days[1].dist and days[1].dist.q1 <= days[1].dist.q3, "the box plot has days with their listings")
 check(panel.pools.box and #panel.pools.box >= 2 and panel.pools.box[1]:IsShown(), "default: boxes")
 M.db.priceTipLine = true
 Tp.Update()

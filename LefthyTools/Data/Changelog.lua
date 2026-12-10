@@ -743,5 +743,8 @@ ns.CHANGELOG = {
 	{ id = 245, module = "whypoor",
 		en = { "Tooltip chart: a box per day", "The Alt price chart in item tooltips now shows one box per day (first to last price, a line from the lowest to the highest), with the listed bars underneath. The old price line is an option: Price line instead of boxes." },
 		de = { "Tooltip-Chart: eine Box pro Tag", "Der Alt-Preischart in Item-Tooltips zeigt jetzt eine Box pro Tag (vom ersten bis zum letzten Preis, ein Strich vom niedrigsten bis zum höchsten), darunter die Mengenbalken. Die alte Preislinie gibt es als Option: Preislinie statt Boxen." } },
+	{ id = 246, module = "whypoor",
+		en = { "Alt chart: real box plots", "Each full auction house scan now keeps how the listings are spread (the middle half by quantity, the median, the mean, the lowest and highest and far outliers) for every item, one set a day. The Alt chart draws it as a box with a median tick, whiskers and outlier dots. Days from before show as a point on the price line, until about two weeks have passed. /whypoor data shows how much WhyPoor? keeps." },
+		de = { "Alt-Chart: echte Boxplots", "Jeder vollständige Auktionshaus-Scan merkt sich jetzt für jedes Item, wie die Angebote verteilt sind (die mittlere Hälfte nach Menge, Median, Mittelwert, niedrigster und höchster Preis und Ausreißer), einmal pro Tag. Der Alt-Chart zeichnet das als Box mit Median-Strich, Linien und Ausreißer-Punkten. Frühere Tage erscheinen als Punkt auf der Preislinie, bis etwa zwei Wochen vergangen sind. /whypoor data zeigt, wie viel WhyPoor? speichert." } },
 	-- New entries go here, at the end.
 }

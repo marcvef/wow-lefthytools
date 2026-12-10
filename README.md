@@ -745,12 +745,12 @@ database, and loads only when first needed.
 | A sound with price alerts | off |
 | Price trend in item tooltips | on |
 
-With **Price trend in item tooltips** on, every item with auction house prices (watched or not) gets one trend line in its tooltip (the price now and its move over up to 7 days), a red warning when the newest price is over a day old, and a hint. Hold **Alt** while hovering for a panel at the side with the price chart of the last 30 days and, under it, how many were listed (orange where fewer than before).
+With **Price trend in item tooltips** on, every item with auction house prices (watched or not) gets one trend line in its tooltip (the price now and its move over up to 7 days), a red warning when the newest price is over a day old, and a hint. Hold **Alt** while hovering for a panel at the side with the price chart of the last 30 days and, under it, how many were listed (orange where fewer than before). The chart is one box per day: the middle half of what was listed (counting each stack's items), a tick at the median, a dot for the mean, lines to the lowest and highest price that isn't far out, and dots for far outliers. It comes from the listings each full auction house scan sees, kept for every item scanned, one set a day; days from before that show as a point on the price line. The option *Price line instead of boxes in the Alt chart* gives the plain line.
 
 `/whypoor` opens or closes the window; `/whypoor ideas`, `crafting`, `stocks`, `bags`, `market` or `goal` opens that
 page; `/whypoor chart <item link or #ID>` an item's big chart; `/whypoor dashboard` the price dashboard; `/whypoor
 highlights` its highlights; `/whypoor alerts` your price alerts (`/whypoor alerts on` or `off`: big moves of
-watched items); `/whypoor minimap` shows or hides the button.
+watched items); `/whypoor data` how much price data is kept, per kind and per watched item; `/whypoor minimap` shows or hides the button.
 
 ## Mirage
 
