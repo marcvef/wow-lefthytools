@@ -27,7 +27,7 @@ anything wrong.
 | `Highlights.lua` | the dashboard's Highlights page: items skyrocketing, falling, scarce, flooded or under their usual price | `W.Highlights` = `Hl` |
 | `Crafting.lua` | the window's Crafting tab (the crafting margins), the profession window's Margins button | `W.Crafting` = `Cf` |
 | `Stocks.lua` | the window's Stocks tab: a watch list of items, a search with instant suggestions (a name index), each item's price over time | `W.Stocks` = `St` |
-| `Tooltip.lua` | item tooltips (opt-in `priceTip`): a trend line, a red warning when the newest price is over a day old, and with Alt a price chart panel at the side | `W.Tip` = `Tp` |
+| `Tooltip.lua` | item tooltips (`priceTip`, on by default): a trend line, a red warning when the newest price is over a day old, and with Alt a price chart panel at the side | `W.Tip` = `Tp` |
 | `Alerts.lua` | price alerts for watched items: one line in chat after your scans (under or over a price, a big move in a day); set in the Stocks tab's details | `W.Alerts` = `A` |
 
 Data add-on: `LefthyTools_MoneyData/` (GPL v3 like its source, CMaNGOS Classic DB, as
@@ -987,7 +987,7 @@ pop-ups, nothing in tooltips or bags; informational only.
 
 ### Item tooltips (Tooltip.lua)
 
-Setting **Price trend in item tooltips** (`priceTip`, off by default). A post-call on item tooltips (GameTooltip only)
+Setting **Price trend in item tooltips** (`priceTip`, on by default; `OnInitialize` switches it on once, `priceTipOn`, for builds that had saved the old off default). A post-call on item tooltips (GameTooltip only)
 reads the saved prices (`P.Get`, `P.History`); an item never seen on the auction house gets nothing.
 - `Tp.Lines(item, altDown)`: "AH 50s 0c  +12% (6d)  low" (the move since the oldest daily low within 7 days, "low"/"high"
   at 15% or more under/over the usual price), a red "Price data outdated (N days)" when the newest price (own or a

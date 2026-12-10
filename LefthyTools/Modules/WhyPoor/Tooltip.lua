@@ -4,7 +4,7 @@ local L = ns.L
 local W = ns.WhyPoor or {}
 ns.WhyPoor = W
 
--- WhyPoor?'s item tooltip (W.Tip, Tp), opt-in (setting priceTip, off by default): for any item with auction
+-- WhyPoor?'s item tooltip (W.Tip, Tp), setting priceTip, on by default: for any item with auction
 -- house prices, not only watched ones.
 --   * The item tooltip gets one short trend line ("AH 38s 10c  -12% (7d)  low": the price now, its move over
 --     the days known, at most 7, and low/high when it is well under/over the usual price), a red warning when

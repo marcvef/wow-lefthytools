@@ -735,7 +735,7 @@ ns.CHANGELOG = {
 		en = { "Warn list: type a name", "The warn list's window has a name and note field: type a name, press Enter. A minimap button (option in Misc Tweaks) opens the window without the settings. Fixed: the tooltip note now also shows for players added by name." },
 		de = { "Warnliste: Namen tippen", "Das Fenster der Warnliste hat ein Feld für Name und Notiz: Namen tippen, Enter drücken. Ein Minimap-Button (Option in Misc Tweaks) öffnet das Fenster ohne die Einstellungen. Behoben: Die Tooltip-Notiz erscheint jetzt auch bei Spielern, die per Namen hinzugefügt wurden." } },
 	{ id = 243, module = "whypoor",
-		en = { "Price trend in item tooltips", "New option in WhyPoor? (off by default): item tooltips get a short auction house trend line and a red warning when the newest price is over a day old. Hold Alt for a panel with the price chart of the last 30 days and how many were listed." },
-		de = { "Preistrend in Item-Tooltips", "Neue Option in WhyPoor? (standardmäßig aus): Item-Tooltips bekommen eine kurze Preistrend-Zeile vom Auktionshaus und eine rote Warnung, wenn der neueste Preis über einen Tag alt ist. Mit Alt erscheint ein Panel mit dem Preischart der letzten 30 Tage und den eingestellten Mengen." } },
+		en = { "Price trend in item tooltips", "New option in WhyPoor? (on by default): item tooltips get a short auction house trend line and a red warning when the newest price is over a day old. Hold Alt for a panel with the price chart of the last 30 days and how many were listed." },
+		de = { "Preistrend in Item-Tooltips", "Neue Option in WhyPoor? (standardmäßig an): Item-Tooltips bekommen eine kurze Preistrend-Zeile vom Auktionshaus und eine rote Warnung, wenn der neueste Preis über einen Tag alt ist. Mit Alt erscheint ein Panel mit dem Preischart der letzten 30 Tage und den eingestellten Mengen." } },
 	-- New entries go here, at the end.
 }

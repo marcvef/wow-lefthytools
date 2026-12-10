@@ -31,7 +31,7 @@ local M = LT:NewModule("whypoor", {
 		moveAlerts = true,    -- price alerts: a line in chat when a watched item moved movePct or more in a day (Alerts.lua)
 		movePct = 30,
 		alertSound = false,   -- a short sound with the alerts' line
-		priceTip = false,     -- item tooltips: a trend line, a warning for old prices, Alt: a price chart panel (Tooltip.lua)
+		priceTip = true,      -- item tooltips: a trend line, a warning for old prices, Alt: a price chart panel (Tooltip.lua)
 		window = {},          -- shown, left, top, tab (Window.lua)
 	},
 })
@@ -159,6 +159,15 @@ function W.Changed()
 		LT.Guard("WhyPoor.tip", W.Tip.SettingsChanged)
 	end
 	W.UpdateMinimapButton()
+end
+
+-- The tooltip was first shipped off by default and saved that false for everyone: once, switch it on for
+-- those who never chose (nobody could have yet); after that the player's choice stands.
+function M:OnInitialize()
+	if self.db and not self.db.priceTipOn then
+		self.db.priceTipOn = true
+		self.db.priceTip = true
+	end
 end
 
 function M:OnEnable()

@@ -49,8 +49,8 @@ P.Store(key, STALE, 4000, 50, now - 3 * DAY)
 
 local settingWas = M.db.priceTip
 
-section("WhyPoor? tooltip: off by default")
-check(M.defaults and M.defaults.priceTip == false, "the setting is off by default")
+section("WhyPoor? tooltip: on by default")
+check(M.defaults and M.defaults.priceTip == true, "the setting is on by default")
 M.db.priceTip = false
 check(#Hover(SEEN) == 0, "off: the tooltip gets nothing")
 Tp.Hidden()

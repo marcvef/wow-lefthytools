@@ -743,7 +743,7 @@ database, and loads only when first needed.
 | Share auction house prices with friends | on |
 | Tell me about big moves of watched items (price alerts) | on, 30% |
 | A sound with price alerts | off |
-| Price trend in item tooltips | off |
+| Price trend in item tooltips | on |
 
 With **Price trend in item tooltips** on, every item with auction house prices (watched or not) gets one trend line in its tooltip (the price now and its move over up to 7 days), a red warning when the newest price is over a day old, and a hint. Hold **Alt** while hovering for a panel at the side with the price chart of the last 30 days and, under it, how many were listed (orange where fewer than before).
 
