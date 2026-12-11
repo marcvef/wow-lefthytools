@@ -28,6 +28,7 @@ anything wrong.
 | `Crafting.lua` | the window's Crafting tab (the crafting margins), the profession window's Margins button | `W.Crafting` = `Cf` |
 | `Stocks.lua` | the window's Stocks tab: a watch list of items, a search with instant suggestions (a name index), each item's price over time | `W.Stocks` = `St` |
 | `Tooltip.lua` | item tooltips (`priceTip`, on by default): a trend line, a red warning when the newest price is over a day old, and with Alt a price chart panel at the side | `W.Tip` = `Tp` |
+| `ScanWindow.lua` | the small progress window at the auction house during a whole scan (setting `scanWindow`) | `W.ScanWindow` = `S` |
 | `Alerts.lua` | price alerts for watched items: one line in chat after your scans (under or over a price, a big move in a day); set in the Stocks tab's details | `W.Alerts` = `A` |
 
 Data add-on: `LefthyTools_MoneyData/` (GPL v3 like its source, CMaNGOS Classic DB, as
@@ -307,6 +308,16 @@ while there's nothing to do):
   recipe's). Margins' recipe checks and its fallback use this.
 - **Scan notes** (setting `scanNotes`, on): `P.Note` prints a short chat line when a full scan starts, finishes (`P.Finish`),
   when the house closes after a note, and (autoScan on) when the 15-minute limit blocks the scan: when the next one is possible.
+- A full scan that keeps nothing says so (`P.Fallback`, a `P.Note` line): no answer in 30 s, or an empty one.
+  `P.lastEnd = { kind = "done" | "cancelled" | "noanswer" | "empty", n, at }` records how the last full scan
+  ended. The 15-minute limit is the game's; WhyPoor? stores the start of its own scan and only says when the next
+  is possible. It can't block another addon (Auctionator...) from asking: wrapping `ReplicateItems` would taint
+  their calls, so a note is all it does.
+- **Progress window** (`ScanWindow.lua`, setting `scanWindow`, on): a small window above the auction house frame
+  while a full scan runs (`S.State`: waiting for the game with seconds, listings read of total with a bar, keeping
+  it), then 8 s with how it ended (done: you can close; no answer / empty: nothing kept). Hidden when the house
+  closes. Built on the first scan; `P.ShowProgress` (from the driver tick and scan start/end) refreshes it, its own
+  OnUpdate (4 a second) runs only while shown.
 - **On opening** (`AUCTION_HOUSE_SHOW` sets `P.autoScan`; the driver's next tick, never in a fight): a whole scan
   (`P.ScanFull()`) when WhyPoor? is on, its setting `autoScan` (on) and the game allows one again; Margins alone
   scans only when its button asks, as before. `P.Status()` says what's going on (`running`, `kind`, `waiting`

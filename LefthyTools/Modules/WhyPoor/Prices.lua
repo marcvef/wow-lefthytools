@@ -906,8 +906,19 @@ function P.Tick()
 			P.job = nil
 		end
 	end
+	if P.scan then
+		P.ShowProgress()
+	end
 	if not P.Busy() then
 		P.driver:Hide()
+	end
+end
+
+-- The scan progress window (ScanWindow.lua) looks again; it's loaded after this file.
+function P.ShowProgress()
+	local w = W.ScanWindow
+	if w then
+		LT.Guard("W.ScanWindow", w.Refresh)
 	end
 end
 
@@ -1043,10 +1054,14 @@ function P.Finish(scan)
 	if P.scan == scan then
 		P.scan = nil
 	end
-	if scan.kind == "replicate" and scan.committing then
-		P.Note(L["Auction house: scan done (%d items)."]:format(scan.n or 0))
+	if scan.kind == "replicate" then
+		P.lastEnd = { kind = scan.committing and "done" or "cancelled", n = scan.n or 0, at = GetTime() }
+		if scan.committing then
+			P.Note(L["Auction house: scan done (%d items)."]:format(scan.n or 0))
+		end
 	end
 	P.Changed()
+	P.ShowProgress()
 	if W.Alerts and W.Alerts.Scanned then LT.Guard("W.Alerts.Scanned", W.Alerts.Scanned, scan) end -- (Alerts.lua)
 end
 
@@ -1082,16 +1097,24 @@ function P.ScanFull(fallback)
 		return false
 	end
 	P.Saved().replicated = time()
+	P.lastEnd = nil
 	P.scan = { kind = "replicate", waiting = true, sent = GetTime(), total = 0, done = 0, fallback = fallback,
 		key = P.openKey or P.HomeKey() }
 	P.Note(L["Auction house: scanning..."])
 	P.Wake()
 	P.Changed()
+	P.ShowProgress()
 	return true
 end
 
 function P.Fallback(scan)
 	P.scan = nil
+	-- (a full scan that keeps nothing says so: no answer in REPLICATE_WAIT s, or an empty one)
+	local silent = not scan.came
+	P.lastEnd = { kind = silent and "noanswer" or "empty", n = 0, at = GetTime() }
+	P.Note(silent and L["Auction house: the game gave no answer in 30 seconds, nothing was kept."]
+		or L["Auction house: the game's answer was empty, nothing was kept."])
+	P.ShowProgress()
 	local items = scan.fallback and scan.fallback()
 	if type(items) == "table" then
 		P.ScanItems(items)
@@ -2503,6 +2526,7 @@ P.events:SetScript("OnEvent", function(_, event, a, b, c)
 			P.Note(scan and not scan.committing and L["Auction house closed, scan cancelled."] or L["Auction house closed."])
 		end
 		P.Changed()
+		P.ShowProgress()
 		if scan then
 			P.Wake() -- (the driver ends it)
 		end

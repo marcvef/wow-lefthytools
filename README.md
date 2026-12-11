@@ -740,7 +740,8 @@ database, and loads only when first needed.
 | Minimap button | on |
 | Margins button on the profession window | on |
 | Scan the whole auction house when it opens | on |
-| Tell me about auction house scans (chat lines: scanning, done, closed, next scan possible) | on |
+| Tell me about auction house scans (chat lines: scanning, done, nothing kept, closed, next scan possible) | on |
+| Show the progress of auction house scans (a small window: waiting, listings read, safe to close) | on |
 | Share auction house prices with friends | on |
 | Tell me about big moves of watched items (price alerts) | on, 30% |
 | A sound with price alerts | off |

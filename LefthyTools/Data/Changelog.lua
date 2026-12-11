@@ -755,5 +755,8 @@ ns.CHANGELOG = {
 	{ id = 249, module = "whypoor",
 		en = { "Auction house scan notes", "WhyPoor? now says in chat when a whole auction house scan starts and when it is done, when you close the auction house, and when the next scan is possible (the game allows one every 15 minutes). Option: Tell me about auction house scans (on by default)." },
 		de = { "Hinweise zu Auktionshaus-Scans", "WhyPoor? sagt jetzt im Chat, wenn ein kompletter Auktionshaus-Scan beginnt und fertig ist, wenn du das Auktionshaus schließt und wann der nächste Scan möglich ist (das Spiel erlaubt einen alle 15 Minuten). Option: Über Auktionshaus-Scans informieren (standardmäßig an)." } },
+	{ id = 250, module = "whypoor",
+		en = { "Scan progress window", "A small window at the auction house shows a whole scan's progress (waiting, listings read, saving) and says when it is safe to close the auction house. When a scan ends without keeping anything (no answer from the game, or an empty one), chat now says so. Option: Show the progress of auction house scans (on by default)." },
+		de = { "Fortschrittsfenster für Scans", "Ein kleines Fenster am Auktionshaus zeigt den Fortschritt eines kompletten Scans (Warten, gelesene Angebote, Speichern) und sagt, wann du das Auktionshaus gefahrlos schließen kannst. Endet ein Scan, ohne etwas zu speichern (keine Antwort vom Spiel oder eine leere), sagt das der Chat jetzt. Option: Fortschritt von Auktionshaus-Scans anzeigen (standardmäßig an)." } },
 	-- New entries go here, at the end.
 }

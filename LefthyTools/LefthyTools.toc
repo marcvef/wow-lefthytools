@@ -137,6 +137,7 @@ Modules\Lodestar\Plan.lua
 
 Modules\WhyPoor\WhyPoor.lua
 Modules\WhyPoor\Prices.lua
+Modules\WhyPoor\ScanWindow.lua
 Modules\WhyPoor\Share.lua
 Modules\WhyPoor\Data.lua
 Modules\WhyPoor\Crafts.lua

@@ -1690,6 +1690,18 @@ L["Auction house: scan done (%d items)."] = "Auktionshaus: Scan fertig (%d Items
 L["Auction house: scanning..."] = "Auktionshaus: Scan läuft ..."
 L["Auction house closed, scan cancelled."] = "Auktionshaus geschlossen, Scan abgebrochen."
 L["Auction house closed."] = "Auktionshaus geschlossen."
+L["Auction house: the game gave no answer in 30 seconds, nothing was kept."] = "Auktionshaus: Das Spiel hat 30 Sekunden lang nicht geantwortet, nichts wurde gespeichert."
+L["Auction house: the game's answer was empty, nothing was kept."] = "Auktionshaus: Die Antwort des Spiels war leer, nichts wurde gespeichert."
+L["Show the progress of auction house scans"] = "Fortschritt von Auktionshaus-Scans anzeigen"
+L["A small window at the auction house while a whole scan runs: waiting for the game, how many listings are read, and when it is safe to close the auction house. It also says when a scan ended without keeping anything."] =
+	"Ein kleines Fenster am Auktionshaus, solange ein kompletter Scan läuft: Warten auf das Spiel, wie viele Angebote gelesen sind und wann du das Auktionshaus gefahrlos schließen kannst. Es sagt auch, wenn ein Scan endete, ohne etwas zu speichern."
+L["Auction house scan"] = "Auktionshaus-Scan"
+L["Saving the scan, keep the auction house open."] = "Scan wird gespeichert, lass das Auktionshaus offen."
+L["Waiting for the game (%d s), keep the auction house open."] = "Warte auf das Spiel (%d s), lass das Auktionshaus offen."
+L["Reading listings: %d of %d (%d%%). Keep the auction house open."] = "Angebote lesen: %d von %d (%d%%). Lass das Auktionshaus offen."
+L["Done: %d items kept. You can close the auction house."] = "Fertig: %d Items gespeichert. Du kannst das Auktionshaus schließen."
+L["No answer from the game, nothing was kept."] = "Keine Antwort vom Spiel, nichts wurde gespeichert."
+L["The game's answer was empty, nothing was kept."] = "Die Antwort des Spiels war leer, nichts wurde gespeichert."
 L["Scan the whole auction house when it opens"] = "Ganzes Auktionshaus beim Öffnen scannen"
 L["Opening the auction house reads all its listings at once, a little each frame, when the game allows that again (every 15 minutes). The prices give the Market tab's deals and the ideas' auction house prices. Off: only Margins' scan button scans."] =
 	"Beim Öffnen des Auktionshauses werden alle Angebote auf einmal gelesen, ein bisschen pro Frame, wenn das Spiel es wieder erlaubt (alle 15 Minuten). Die Preise liefern die Deals im Markt-Tab und die Auktionshaus-Preise der Ideen. Aus: nur der Scan-Button von Margins scannt."

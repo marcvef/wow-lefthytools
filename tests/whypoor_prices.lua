@@ -437,6 +437,61 @@ Fire("AUCTION_HOUSE_CLOSED")
 Wait(0.1)
 WPdb.autoScan = true
 
+section("WhyPoor? prices: scan progress window, and a scan that keeps nothing says so")
+do
+	local SW = ns.WhyPoor.ScanWindow
+	local lines, oldp = {}, print
+	print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+	local function Frame() return SW.frame end
+	DB().replicated = time() - 1000
+	AH_REPLICATE_NONE = false
+	Fire("AUCTION_HOUSE_SHOW")
+	Wait(0.1)
+	check(Frame() and Frame():IsShown(), "window: shown while the scan runs")
+	local sawWait, sawRead = false, false
+	for _ = 1, 600 do
+		Wait(1 / 60)
+		local line = Frame() and Frame().line.text or ""
+		if line:find("Waiting for the game", 1, true) then sawWait = true end
+		if line:find("Reading listings", 1, true) then sawRead = true end
+		if not P.Status().running then break end
+	end
+	check(sawWait and sawRead, "window: waiting, then reading")
+	check(Frame():IsShown() and (Frame().line.text or ""):find("Done: ", 1, true) and P.lastEnd.kind == "done", "window: done, you can close")
+	Wait(9)
+	check(not Frame():IsShown(), "window: gone a few seconds after")
+	WPdb.scanWindow = false
+	Fire("AUCTION_HOUSE_CLOSED")
+	Wait(0.1)
+	-- no answer in 30 s
+	lines = {}
+	AH_REPLICATE_NONE = true
+	DB().replicated = time() - 1000
+	Fire("AUCTION_HOUSE_SHOW")
+	Wait(31)
+	check(table.concat(lines, " | "):find("no answer in 30 seconds", 1, true) and P.lastEnd.kind == "noanswer",
+		"no answer: the note says nothing was kept")
+	check(not Frame():IsShown(), "window off (setting): stays hidden")
+	WPdb.scanWindow = true
+	Fire("AUCTION_HOUSE_CLOSED")
+	Wait(0.1)
+	-- an empty answer
+	lines = {}
+	AH_REPLICATE_NONE, AH_LISTINGS_SAVED = false, AH_LISTINGS
+	AH_LISTINGS = {}
+	local filler = AH_REPLICATE_FILLER
+	AH_REPLICATE_FILLER = 0
+	DB().replicated = time() - 1000
+	Fire("AUCTION_HOUSE_SHOW")
+	Wait(3)
+	check(table.concat(lines, " | "):find("answer was empty", 1, true) and P.lastEnd.kind == "empty",
+		"empty answer: the note says nothing was kept")
+	AH_LISTINGS, AH_REPLICATE_FILLER, AH_LISTINGS_SAVED = AH_LISTINGS_SAVED, filler, nil
+	Fire("AUCTION_HOUSE_CLOSED")
+	Wait(0.1)
+	print = oldp
+end
+
 section("WhyPoor? prices: no realm in a house's key, the ruleset")
 check(GetRealmName() == "Realmy" and P.HomeKey() == "-Alliance", "the game names a realm: still not in the key")
 check(S.MyHouse() == LT.Hash32("-Alliance"), "on the wire: the hash builds since the realm went empty send")
