@@ -436,6 +436,32 @@ check(#PRINTED > mark and PRINTED[#PRINTED]:find("/whypoor chart <item link or #
 frame:Hide()
 
 ---------------------------------------------------------------------------
+section("WhyPoor?: extreme high outliers aren't drawn")
+do
+	local function Series(n, price) local out = {} for i = 1, n do out[i] = { t = i * 3600, price = price + i % 3, qty = 5 } end return out end
+	local few = Series(6, 100)
+	few[3].price = 99999
+	local kept, left = Ch.TrimHigh(few)
+	check(kept == few and left == 0, "under 8 points: nothing is judged")
+	local list = Series(20, 100)
+	local same, none = Ch.TrimHigh(list)
+	check(same == list and none == 0, "ordinary prices: the same list back")
+	list[7].price = 250000 -- (one thin scan's absurd cheapest listing)
+	local trimmed, dropped = Ch.TrimHigh(list)
+	check(dropped == 1 and #trimmed == 19 and #list == 20 and list[7].price == 250000, "an extreme one is left out, the data stays")
+	local top = 0
+	for _, p in ipairs(trimmed) do top = math.max(top, p.price) end
+	check(top <= 102, "the rest keeps its real range")
+	local real = Series(20, 100)
+	real[7].price = 250 -- (a real rise to two and a half times)
+	check(select(2, Ch.TrimHigh(real)) == 0, "a real rise stays")
+	local band = Series(20, 100)
+	for _, p in ipairs(band) do p.open, p.high, p.low, p.close = p.price, p.price + 1, p.price, p.price end
+	band[5].high = 90000
+	local out, n = Ch.TrimHigh(band)
+	check(n == 0 and #out == 20 and out[5].high < 1000 and band[5].high == 90000, "a day's high above the fence is drawn at it, the data stays")
+end
+
 section("WhyPoor?: the small graph in the details")
 do
 	W.Window.Open("stocks")

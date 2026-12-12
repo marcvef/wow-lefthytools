@@ -758,5 +758,8 @@ ns.CHANGELOG = {
 	{ id = 250, module = "whypoor",
 		en = { "Scan progress window", "A small window at the auction house shows a whole scan's progress (waiting, listings read, saving) and says when it is safe to close the auction house. When a scan ends without keeping anything (no answer from the game, or an empty one), chat now says so. Option: Show the progress of auction house scans (on by default)." },
 		de = { "Fortschrittsfenster für Scans", "Ein kleines Fenster am Auktionshaus zeigt den Fortschritt eines kompletten Scans (Warten, gelesene Angebote, Speichern) und sagt, wann du das Auktionshaus gefahrlos schließen kannst. Endet ein Scan, ohne etwas zu speichern (keine Antwort vom Spiel oder eine leere), sagt das der Chat jetzt. Option: Fortschritt von Auktionshaus-Scans anzeigen (standardmäßig an)." } },
+	{ id = 251, module = "whypoor",
+		en = { "Charts: extreme price spikes left out", "A single absurd price (a thin scan whose only listing was far too expensive) no longer stretches the chart's price axis: such points aren't drawn, so the real prices stay readable." },
+		de = { "Charts: Preisspitzen weggelassen", "Ein einzelner absurder Preis (ein dünner Scan, dessen einziges Angebot viel zu teuer war) streckt die Preisachse des Charts nicht mehr: solche Punkte werden nicht gezeichnet, die echten Preise bleiben lesbar." } },
 	-- New entries go here, at the end.
 }

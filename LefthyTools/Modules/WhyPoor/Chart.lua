@@ -250,6 +250,54 @@ function Ch.Check(p)
 	return out
 end
 
+-- Extreme high outliers out of a series (one thin scan whose cheapest listing is absurd would stretch the y axis
+-- until the real prices are a flat line): a point priced above the fence isn't drawn, a day's high/open/close
+-- above it is drawn at it. The fence is the 75% price plus three times the spread between the 25% and the 75%
+-- price, and at least three times the 75% price. Needs 8 points to judge; returns the same list when nothing is
+-- extreme, else a new one (the data layer's points aren't changed), and how many points it left out.
+Ch.OUTLIER_MIN = 8
+function Ch.TrimHigh(points)
+	local n = #points
+	if n < Ch.OUTLIER_MIN then
+		return points, 0
+	end
+	local prices = {}
+	for i, p in ipairs(points) do
+		prices[i] = p.price
+	end
+	table.sort(prices)
+	local q1, q3 = prices[math.floor((n - 1) * 0.25) + 1], prices[math.ceil((n - 1) * 0.75) + 1]
+	local fence = q3 + math.max(3 * (q3 - q1), 2 * q3)
+	if prices[n] <= fence then
+		local over
+		for _, p in ipairs(points) do
+			if (p.high or 0) > fence or (p.open or 0) > fence or (p.close or 0) > fence then
+				over = true
+				break
+			end
+		end
+		if not over then
+			return points, 0
+		end
+	end
+	local out, left = {}, 0
+	for _, p in ipairs(points) do
+		if p.price > fence then
+			left = left + 1
+		elseif (p.high or 0) > fence or (p.open or 0) > fence or (p.close or 0) > fence then
+			local c = {}
+			for k, v in pairs(p) do
+				c[k] = v
+			end
+			c.high, c.open, c.close = math.min(p.high or fence, fence), math.min(p.open or fence, fence), math.min(p.close or fence, fence)
+			out[#out + 1] = c
+		else
+			out[#out + 1] = p
+		end
+	end
+	return out, left
+end
+
 -- The fallback's points: P.History's days, each at its noon (the newest at the last scan when that's the day).
 function Ch.HistoryPoints(item)
 	local P = W.Prices
@@ -725,7 +773,8 @@ end
 -- (the usual price), volume (bars of how many were listed), band (each day's low to high), empty (the message
 -- without points), note (a message shown with the points) }. Draws at once.
 function Wd:SetSeries(points, from, to, res, extra)
-	self.points, self.from, self.to, self.res, self.extra = points or {}, from, math.max(to, from + 60), res, extra or {}
+	self.points, self.from, self.to, self.res, self.extra = Ch.TrimHigh(points or {}), from, math.max(to, from + 60), res,
+		extra or {}
 	self:Draw()
 end
 
