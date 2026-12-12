@@ -1535,7 +1535,12 @@ function Wn.ScanLine()
 	if type(s) ~= "table" or not s.running then
 		return nil
 	end
-	if s.kind == "replicate" then
+	if s.kind == "summary" then
+		if s.committing then
+			return L["Keeping the auction house's prices..."]
+		end
+		return L["Checking the auction house's prices: %d items"]:format(Num(s.done) or 0)
+	elseif s.kind == "replicate" then
 		if s.waiting then
 			return L["Asking the auction house for all its listings..."]
 		elseif s.committing then
@@ -2036,6 +2041,9 @@ function Wn.SettingsChanged()
 	if Wn.ahButton then
 		Wn.ahButton:SetShown(on and true or false)
 	end
+	if Wn.scanButton then
+		Wn.scanButton:SetShown(on and true or false)
+	end
 	if Wn.frame and Wn.frame:IsShown() then
 		Wn.state.due = true
 	end
@@ -2065,6 +2073,56 @@ function Wn.HookAuctionHouse()
 	local m = W.module
 	b:SetShown(m and m.enabled and true or false)
 	Wn.ahButton = b
+	Wn.MakeScanButton(ah, b)
+end
+
+-- The full scan's button left of it: starts a whole scan (every listing) by hand, whenever. The game may only
+-- answer one every 15 minutes: its label counts down what is left of them after the last answered one (a hint,
+-- the click always asks). Its own look once a second, only while it's shown; nothing idle otherwise.
+function Wn.MakeScanButton(ah, anchor)
+	local b = CreateFrame("Button", nil, ah, "UIPanelButtonTemplate")
+	b:SetSize(120, 20)
+	b:SetPoint("RIGHT", anchor, "LEFT", -4, 0)
+	local since = 1
+	function b:Look()
+		local P = W.Prices
+		local s = P and P.Status and P.Status()
+		local busy = type(s) == "table" and s.running
+		local at = type(s) == "table" and Num(s.nextFull)
+		local left = at and at - time() or 0
+		if busy then
+			self:SetText(L["Scanning..."])
+		elseif left > 0 then
+			self:SetText(L["Full scan (%d:%02d)"]:format(math.floor(left / 60), left % 60))
+		else
+			self:SetText(L["Full scan"])
+		end
+		self:SetEnabled(not busy and P ~= nil and P.running == true)
+	end
+	b:SetScript("OnClick", function(self)
+		local P = W.Prices
+		if P and P.ScanFull then
+			P.ScanFull(nil, true)
+		end
+		self:Look()
+	end)
+	b:SetScript("OnUpdate", function(self, elapsed)
+		since = since + (elapsed or 0)
+		if since >= 1 then
+			since = 0
+			LT.Guard("WhyPoor.scanButton", self.Look, self)
+		end
+	end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(L["Full scan"])
+		GameTooltip:AddLine(L["Reads every single listing of the auction house, for the spread of prices (box plots) and how fast things sell. It takes a minute; keep the auction house open until it says it's done. The game may answer only one every 15 minutes: the time in the button is what's left of them. The quick price check on opening doesn't need them."], 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", Untip)
+	b:SetShown(anchor:IsShown())
+	b:Look()
+	Wn.scanButton = b
 end
 
 Wn.loader = CreateFrame("Frame")

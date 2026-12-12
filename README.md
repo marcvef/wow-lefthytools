@@ -670,10 +670,12 @@ across the top with your goal: "Mount: 34g of 100g · ~3g/h · at this rate at l
   what the riding trainer shows you (with your reputation discount) once you've opened their window;
   until then a guide figure, said so. `/whypoor goal clear` goes back to the mount.
 
-**Prices**: the auction house is scanned whole when you open it (the game allows that every 15
-minutes; setting *Scan the whole auction house when it opens*), a little each frame so nothing stutters. The
-line above the list says what's going on ("Reading the auction house: 45%", "Working them out: step 7 of 11")
-and when the next whole scan can be. Two weeks of each item's lowest price give its
+**Prices**: opening the auction house checks every item's lowest price and how many are listed (a quick price
+check, at most every 5 minutes; setting *Check prices when the auction house opens*), a little each frame so
+nothing stutters. The *Full scan* button on the auction house window reads every single listing (for the spread
+of prices and how fast things sell; the game may answer one only every 15 minutes, the button counts down what is
+left). Closing the auction house during a scan says it was aborted and after how many seconds. The
+line above the list says what's going on ("Reading the auction house: 45%", "Working them out: step 7 of 11"). Two weeks of each item's lowest price give its
 usual price; prices that jump around are marked unstable and left out of the ideas. A price with only one day of
 scans counts too while it's fresh, marked as less sure. Items on your Stocks watch
 list keep more: every scan's price for a month and each day's open, high, low and close for three years. Your Beacon
@@ -739,8 +741,8 @@ database, and loads only when first needed.
 |---|---|
 | Minimap button | on |
 | Margins button on the profession window | on |
-| Scan the whole auction house when it opens | on |
-| Tell me about auction house scans (chat lines: scanning, done, nothing kept, closed, next scan possible) | on |
+| Check prices when the auction house opens | on |
+| Tell me about auction house scans (chat lines: scanning, done, nothing kept, aborted) | on |
 | Show the progress of auction house scans (a small window: waiting, listings read, safe to close) | on |
 | Share auction house prices with friends | on |
 | Tell me about big moves of watched items (price alerts) | on, 30% |

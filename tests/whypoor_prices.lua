@@ -393,49 +393,136 @@ WP.db.sharePrices = true
 check(#sentTo(16, 1, "B2;w") == 0, "the older build got nothing all along")
 Wait(1)
 
-section("WhyPoor? prices: a whole scan when the auction house opens")
+section("WhyPoor? prices: a price check when the auction house opens")
 local WPdb = LT:GetModule("whypoor").db
 check(WPdb.autoScan == true, "on by default")
 DB().replicated = time() - 1000
+DB().summarized = nil
 AH_REPLICATE_NONE = false
-local asked = AH_REPLICATES
+AH_BROWSE = {}
+for i = 1, 1200 do AH_BROWSE[i] = { 80000 + i, 100 + i, 2 } end
+AH_BROWSE[#AH_BROWSE + 1] = { 80001, 90, 3 } -- (a second item key of the same item: its lowest, both counted)
+local asked, queries = AH_REPLICATES, AH_BROWSE_QUERIES
 local noteLines, oldPrint = {}, print
 print = function(...) noteLines[#noteLines + 1] = table.concat({ ... }, " ") end
+local lastFull = P.last
 Fire("AUCTION_HOUSE_SHOW")
 Wait(0.1)
-check(AH_REPLICATES == asked + 1 and P.Status().running and P.Status().kind == "replicate", "opened: the whole auction house asked for at once")
+check(AH_BROWSE_QUERIES == queries + 1 and P.Status().running and P.Status().kind == "summary", "opened: the prices asked for with one browse query")
+check(AH_REPLICATES == asked, "and no full scan by itself")
 check(P.Status().waiting == true, "its status: waiting for the answer")
-local readingSeen = false
-for _ = 1, 600 do
+local readingSeen, moreBefore = false, AH_BROWSE_MORE
+for _ = 1, 900 do
 	Wait(1 / 60)
 	local st = P.Status()
 	if st.running and not st.waiting and not st.committing and (st.total or 0) > 0 then readingSeen = true end
 	if not st.running then break end
 end
-check(not P.Status().running and readingSeen, "read (its status says how far), then done")
+check(not P.Status().running and readingSeen, "loaded in batches, read (its status says how far), then done")
+check(AH_BROWSE_MORE == moreBefore + 2, "1201 rows: two more batches asked, got " .. (AH_BROWSE_MORE - moreBefore))
+g = P.Get(80001)
+check(g and g.low == 90 and g.qty == 5, "an item's lowest over its keys, quantities added")
+check(P.Get(81200).low == 1300 and P.Get(81200).qty == 2, "the last row too: " .. tostring(P.Get(81200).low))
+check(DB().summarized and time() - DB().summarized <= 3, "when it was kept")
+check(P.last == lastFull, "the last full scan (what the next is compared with) stays")
 Fire("AUCTION_HOUSE_CLOSED")
 Wait(0.1)
 local joined = table.concat(noteLines, " | ")
-check(joined:find("scanning", 1, true) and joined:find("scan done", 1, true) and joined:find("closed", 1, true), "notes: scanning, done, closed")
+check(joined:find("checking prices", 1, true) and joined:find("prices checked", 1, true) and joined:find("closed", 1, true), "notes: checking, checked, closed")
 check(WPdb.scanNotes == true, "scan notes on by default")
-noteLines = {}
-asked = AH_REPLICATES
+queries = AH_BROWSE_QUERIES
 Fire("AUCTION_HOUSE_SHOW")
 Wait(0.5)
-joined = table.concat(noteLines, " | ")
-check(joined:find("next full scan is possible in", 1, true), "within 15 minutes: says when the next scan is possible")
-print = oldPrint
-check(AH_REPLICATES == asked and not P.Status().running and P.Status().nextFull > time(), "opened again within 15 minutes: not asked, the next one's time known")
+check(AH_BROWSE_QUERIES == queries and not P.Status().running, "opened again within 5 minutes: not asked again")
 Fire("AUCTION_HOUSE_CLOSED")
 Wait(0.1)
-WPdb.autoScan = false
-DB().replicated = time() - 1000
+DB().summarized = time() - 400
 Fire("AUCTION_HOUSE_SHOW")
 Wait(0.5)
-check(AH_REPLICATES == asked and not P.Status().running, "the setting off: opening scans nothing")
+check(AH_BROWSE_QUERIES == queries + 1 and P.Status().kind == "summary", "5 minutes later: asked again")
+Wait(0.5)
+Fire("AUCTION_HOUSE_CLOSED")
+Wait(0.1)
+joined = table.concat(noteLines, " | ")
+check(joined:find("into the price check: aborted, nothing was kept", 1, true) and P.lastEnd.kind == "aborted", "closed during it: aborted, with the seconds")
+WPdb.autoScan = false
+DB().summarized = nil
+queries = AH_BROWSE_QUERIES
+Fire("AUCTION_HOUSE_SHOW")
+Wait(0.5)
+check(AH_BROWSE_QUERIES == queries and AH_REPLICATES == asked and not P.Status().running, "the setting off: opening scans nothing")
 Fire("AUCTION_HOUSE_CLOSED")
 Wait(0.1)
 WPdb.autoScan = true
+-- no answer
+AH_BROWSE_NONE = true
+DB().summarized = nil
+noteLines = {}
+Fire("AUCTION_HOUSE_SHOW")
+Wait(31)
+check(table.concat(noteLines, " | "):find("no answer in 30 seconds", 1, true) and P.lastEnd.kind == "noanswer", "no answer: says nothing was kept")
+AH_BROWSE_NONE = false
+Fire("AUCTION_HOUSE_CLOSED")
+Wait(0.1)
+print = oldPrint
+do -- (the test's items go again: other files count this house's items)
+	local house = P.House(P.HomeKey())
+	for i = 1, 1200 do house.items[80000 + i] = nil end
+	P.decoded = {}
+	P.Changed()
+	AH_BROWSE = {}
+end
+
+section("WhyPoor? prices: the full scan by hand, and an aborted one")
+do
+	local lines, oldp = {}, print
+	print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+	DB().summarized = time() -- (no price check by itself)
+	local old = time() - 100
+	DB().replicated = old
+	Fire("AUCTION_HOUSE_SHOW")
+	Wait(0.1)
+	check(not P.CanReplicate(), "the 15 minutes aren't over")
+	check(not P.ScanFull() and AH_REPLICATES == asked, "automatically: not asked")
+	check(P.ScanFull(nil, true) and AH_REPLICATES == asked + 1, "by hand: asked all the same")
+	check(DB().replicated == old, "kept only when the game answers, not when it's asked")
+	Wait(1.2)
+	check(DB().replicated > old, "the game answered: its time is kept")
+	for _ = 1, 600 do
+		Wait(1 / 60)
+		if not P.Status().running then break end
+	end
+	check(P.lastEnd.kind == "done", "read and kept")
+	-- closed before the game answers
+	lines = {}
+	DB().replicated = old
+	AH_REPLICATE_NONE = true
+	check(P.ScanFull(nil, true), "asked again by hand")
+	Wait(7)
+	Fire("AUCTION_HOUSE_CLOSED")
+	Wait(0.1)
+	local text = table.concat(lines, " | ")
+	check(text:find("closed 7 s after the scan was asked, before the game answered: aborted", 1, true), "aborted: the seconds and 'before the game answered': " .. text)
+	check(P.lastEnd.kind == "aborted" and P.lastEnd.secs == 7 and P.lastEnd.came == false, "lastEnd says so")
+	check(DB().replicated == old, "no answer: our time isn't moved")
+	AH_REPLICATE_NONE = false
+	-- closed while reading
+	lines = {}
+	Fire("AUCTION_HOUSE_SHOW")
+	local filler = AH_REPLICATE_FILLER
+	AH_REPLICATE_FILLER = 20000
+	local fakeMs = 0
+	debugprofilestop = function() fakeMs = fakeMs + 1; return fakeMs end
+	check(P.ScanFull(nil, true), "again")
+	Wait(1.3)
+	check(P.Status().running and not P.Status().waiting and not P.Status().committing, "reading")
+	Fire("AUCTION_HOUSE_CLOSED")
+	Wait(0.1)
+	check(table.concat(lines, " | "):find("while reading: aborted", 1, true) and P.lastEnd.kind == "aborted" and P.lastEnd.came == true, "aborted while reading")
+	debugprofilestop = nil
+	AH_REPLICATE_FILLER = filler
+	print = oldp
+end
 
 section("WhyPoor? prices: scan progress window, and a scan that keeps nothing says so")
 do
@@ -444,8 +531,10 @@ do
 	print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
 	local function Frame() return SW.frame end
 	DB().replicated = time() - 1000
+	DB().summarized = time()
 	AH_REPLICATE_NONE = false
 	Fire("AUCTION_HOUSE_SHOW")
+	P.ScanFull(nil, true)
 	Wait(0.1)
 	check(Frame() and Frame():IsShown(), "window: shown while the scan runs")
 	local sawWait, sawRead = false, false
@@ -468,6 +557,7 @@ do
 	AH_REPLICATE_NONE = true
 	DB().replicated = time() - 1000
 	Fire("AUCTION_HOUSE_SHOW")
+	P.ScanFull(nil, true)
 	Wait(31)
 	check(table.concat(lines, " | "):find("no answer in 30 seconds", 1, true) and P.lastEnd.kind == "noanswer",
 		"no answer: the note says nothing was kept")
@@ -483,6 +573,7 @@ do
 	AH_REPLICATE_FILLER = 0
 	DB().replicated = time() - 1000
 	Fire("AUCTION_HOUSE_SHOW")
+	P.ScanFull(nil, true)
 	Wait(3)
 	check(table.concat(lines, " | "):find("answer was empty", 1, true) and P.lastEnd.kind == "empty",
 		"empty answer: the note says nothing was kept")

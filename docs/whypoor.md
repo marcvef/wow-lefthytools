@@ -255,8 +255,8 @@ line of its own.
   `own[item]` (my auctions sold and expired, per day), `friends[item]` (Friends' prices), `scan` (the last
   full scan read), `friendScan` (the newest friend's data taken); for watched items `scans`, `daily`, `sold`,
   `friendSold`, `who` and `unwatched` (Long history, below).
-- `replicated`: when ReplicateItems was last asked (one for all houses: the game's limit isn't documented as
-  per realm, so the safe reading).
+- `replicated`: when the last ReplicateItems the game answered was asked (one for all houses: the game's limit isn't
+  documented as per realm, so the safe reading); `summarized`: when the last price check was kept.
 - `vendor[item]`: what a merchant asked for one, in gold only (`C_MerchantFrame.GetItemInfo`'s `price` for
   `stackCount`, not `hasExtendedCost`), every item a merchant's window showed, any realm. It's the price this
   character was asked: a reputation discount is in it.
@@ -306,24 +306,41 @@ while there's nothing to do):
   (`numOwnerItems`, `containsOwnerItem`), and the listed quantity; no rows: none listed; no answer in 3 s: the
   price stays. Gear is searched with its item level (`GetDetailedItemLevelInfo`, else `P.levelHint`: Margins'
   recipe's). Margins' recipe checks and its fallback use this.
-- **Scan notes** (setting `scanNotes`, on): `P.Note` prints a short chat line when a full scan starts, finishes (`P.Finish`),
-  when the house closes after a note, and (autoScan on) when the 15-minute limit blocks the scan: when the next one is possible.
-- A full scan that keeps nothing says so (`P.Fallback`, a `P.Note` line): no answer in 30 s, or an empty one.
-  `P.lastEnd = { kind = "done" | "cancelled" | "noanswer" | "empty", n, at }` records how the last full scan
-  ended. The 15-minute limit is the game's; WhyPoor? stores the start of its own scan and only says when the next
-  is possible. It can't block another addon (Auctionator...) from asking: wrapping `ReplicateItems` would taint
-  their calls, so a note is all it does.
+- **Scan notes** (setting `scanNotes`, on): `P.Note` prints a short chat line when a scan starts, finishes (`P.Finish`)
+  and when the house closes after a note. Closing during a scan says after how many seconds it was aborted (since
+  the scan was asked) and whether the game had answered yet: the numbers to find out whether an aborted
+  `ReplicateItems` still counts for the game's 15-minute limit (not known yet).
+- A scan that keeps nothing says so (`P.Fallback`, a `P.Note` line): no answer in 30 s, or an empty one.
+  `P.lastEnd = { kind = "done" | "cancelled" | "aborted" | "interrupted" | "noanswer" | "empty", n, at, secs, came }`
+  records how the last scan ended (aborted: the house closed before it was kept, `secs` after the ask, `came`: the
+  game's answer had come). The 15-minute limit is the game's; WhyPoor? stores its own time (`replicated`) and
+  only says what is left of it. It can't block another addon (Auctionator...) from asking: wrapping
+  `ReplicateItems` would taint their calls.
 - **Progress window** (`ScanWindow.lua`, setting `scanWindow`, on): a small window above the auction house frame
-  while a full scan runs (`S.State`: waiting for the game with seconds, listings read of total with a bar, keeping
-  it), then 8 s with how it ended (done: you can close; no answer / empty: nothing kept). Hidden when the house
-  closes. Built on the first scan; `P.ShowProgress` (from the driver tick and scan start/end) refreshes it, its own
+  while a scan runs (`S.State`: waiting for the game with seconds, listings read of total with a bar, keeping
+  it; a price check says its items so far), then 8 s with how it ended (done: you can close; no answer / empty /
+  interrupted: nothing kept; aborted: also shown after the house closed). Hidden when the house closes otherwise. Built on the first scan; `P.ShowProgress` (from the driver tick and scan start/end) refreshes it, its own
   OnUpdate (4 a second) runs only while shown.
-- **On opening** (`AUCTION_HOUSE_SHOW` sets `P.autoScan`; the driver's next tick, never in a fight): a whole scan
-  (`P.ScanFull()`) when WhyPoor? is on, its setting `autoScan` (on) and the game allows one again; Margins alone
-  scans only when its button asks, as before. `P.Status()` says what's going on (`running`, `kind`, `waiting`
-  for the game's answer, `done` of `total` rows read, `committing` while it's kept, `nextFull`): the window's line.
-- Everything (`P.ScanFull`): `ReplicateItems` when the last one was 15 minutes ago or more (the game's limit,
-  saved), then `REPLICATE_ITEM_LIST_UPDATE`, then every row read in a coroutine 2 ms a frame (a look at the
+- **On opening** (`AUCTION_HOUSE_SHOW` sets `P.autoScan`; the driver's next tick, never in a fight): the quick price
+  check (`P.ScanSummary(true)`, below) when WhyPoor? is on, its setting `autoScan` (on) and the last one is 5
+  minutes ago (`summarized`, `SUMMARY_GAP`); Margins alone scans only when its button asks, as before. The full scan
+  doesn't start by itself any more: its button on the auction house window (`Wn.MakeScanButton`, left of the
+  WhyPoor? button) calls `P.ScanFull(nil, true)`, which doesn't wait for our 15 minutes. Its label counts down what
+  is left of them after the last answered scan (`nextFull`), a hint only. `P.Status()` says what's going on
+  (`running`, `kind`, `waiting` for the game's answer, `done` of `total` rows read, `committing` while it's kept,
+  `nextFull`): the window's line.
+- **Price check** (`P.ScanSummary`, kind `summary`; Auctionator's default scan): one `SendBrowseQuery` with an
+  empty search, then `RequestMoreBrowseResults` (throttle ready, 0.65 s apart) until `HasFullBrowseResults`, the
+  first `AUCTION_HOUSE_BROWSE_RESULTS_UPDATED` is the answer, each `..._ADDED` a batch of 500 (counted by
+  `P.SummaryEvent`; nothing read before the end: `GetBrowseResults` copies the list). Then one pass
+  (`P.ReadSummary`, 2 ms a frame): per item the lowest `minPrice` of its item keys (my own listings included: the
+  rows don't say) and the sum of `totalQuantity`, kept like a full scan's (`P.Commit` without listings, spread or
+  flow, and without touching the last full scan the next is compared with). A second UPDATED while it runs (the
+  player searched meanwhile) is noted; if the list's size then isn't what the batches added up to, it's dropped
+  (`interrupted`). It has no 15-minute limit; closing the house during it drops it (aborted).
+- Everything (`P.ScanFull`): `ReplicateItems` (automatic callers like Margins' button only when the last answered
+  one was 15 minutes ago, `replicated`; the button always), then `REPLICATE_ITEM_LIST_UPDATE`, which is when
+  `replicated` is saved (an aborted ask that got no answer doesn't hold the next back), then every row read in a coroutine 2 ms a frame (a look at the
   clock every 50 rows): `GetReplicateItemInfo(i)` (0-based) gives a stack's `count` and `buyoutPrice` (for the
   whole stack), the `owner` and the `itemID`; rows without a buyout (bids only) aren't counted; my own
   (`owner` is my name) count in how many are listed, not in the lowest. Then it's kept, also in slices: every

@@ -218,6 +218,7 @@ check(#said == 1 and Plain(said[1]) == "WhyPoor?: Alertium Bar 13s (under your 1
 
 -- A search on the auction house and a full scan: P.Finish tells Alerts.lua.
 W.DB().prices.replicated = time()
+W.DB().prices.summarized = time() -- (no price check on opening)
 Fire("AUCTION_HOUSE_SHOW")
 Step()
 AH_COMMODITY[BAR] = true

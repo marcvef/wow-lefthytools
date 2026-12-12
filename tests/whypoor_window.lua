@@ -282,6 +282,8 @@ do
 	b:Click()
 	check(frame:IsShown() and state.tab == "market", "it opens the window on Market")
 	frame:Hide()
+	local sb = W.Window.scanButton
+	check(sb and sb:GetParent() == ah and sb:IsShown() and tostring(sb:GetText()):find("Full scan", 1, true), "a Full scan button beside it")
 	_G.AuctionHouseFrame = saved.AH
 end
 

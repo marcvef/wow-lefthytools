@@ -26,7 +26,7 @@ local M = LT:NewModule("whypoor", {
 		minimapButton = true,
 		minimapAngle = 120,   -- degrees, 0 = right, counter-clockwise
 		sharePrices = true,   -- share auction house prices with friends (Beacon) and use theirs
-		autoScan = true,      -- the whole auction house scanned when it opens (when the game allows one again)
+		autoScan = true,      -- the quick price check (summary scan) when the auction house opens
 		scanNotes = true,     -- chat lines when an auction house scan starts, finishes or can't start yet (Prices.lua)
 		scanWindow = true,    -- a small window with the progress of a whole auction house scan (ScanWindow.lua)
 		craftButton = true,   -- a "Margins" button on the profession window (Crafting.lua)
@@ -195,10 +195,10 @@ function M:BuildOptions(o)
 	o:Checkbox("craftButton", L["Margins button on the profession window"],
 		L["A Margins button on your profession window: what the recipe shown costs and brings in the Crafting tab, and with the auction house open its prices are checked there."])
 	o:Header(L["Auction house"])
-	o:Checkbox("autoScan", L["Scan the whole auction house when it opens"],
-		L["Opening the auction house reads all its listings at once, a little each frame, when the game allows that again (every 15 minutes). The prices give the Market tab's deals and the ideas' auction house prices. Off: only Margins' scan button scans."])
+	o:Checkbox("autoScan", L["Check prices when the auction house opens"],
+		L["Opening the auction house reads every item's lowest price and how many are listed (a quick price check, a little each frame, at most every 5 minutes). The prices give the Market tab's deals and the ideas' auction house prices. The full scan with every single listing only starts from its button on the auction house window. Off: only that button and Margins' scan button scan."])
 	o:Checkbox("scanNotes", L["Tell me about auction house scans"],
-		L["A short chat line when a whole auction house scan starts and when it is done, when you close the auction house, and when the next scan is possible if the game's 15-minute limit still holds."])
+		L["A short chat line when an auction house scan starts and when it is done, and when you close the auction house during one (after how many seconds)."])
 	o:Checkbox("scanWindow", L["Show the progress of auction house scans"],
 		L["A small window at the auction house while a whole scan runs: waiting for the game, how many listings are read, and when it is safe to close the auction house. It also says when a scan ended without keeping anything."])
 	o:Header(L["Item tooltips"])

@@ -75,7 +75,21 @@ end
 -- What the window says now: nil (hidden) or title colour, line, bar fraction and colour.
 function S.State(now)
 	local st = P.Status()
-	if st.running and st.kind == "replicate" then
+	if st.running and st.kind == "summary" then
+		if st.committing then
+			return L["Saving the prices, keep the auction house open."], 1, 0.35, 0.7, 1
+		elseif st.waiting then
+			local wait = math.floor(now - ((P.scan and P.scan.sent) or now))
+			return L["Waiting for the game (%d s), keep the auction house open."]:format(math.max(0, wait)), 0, 0.35, 0.7, 1
+		end
+		local total = st.total or 0
+		if total > 0 then
+			local frac = math.min(st.done or 0, total) / total
+			return L["Reading prices: %d of %d (%d%%). Keep the auction house open."]:format(math.min(st.done or 0, total),
+				total, math.floor(frac * 100)), frac, 0.35, 0.7, 1
+		end
+		return L["Loading prices: %d items so far. Keep the auction house open."]:format(st.done or 0), 0.3, 0.35, 0.7, 1
+	elseif st.running and st.kind == "replicate" then
 		local scan = P.scan
 		if st.committing then
 			return L["Saving the scan, keep the auction house open."], 1, 0.35, 0.7, 1
@@ -90,11 +104,15 @@ function S.State(now)
 			math.floor(frac * 100)), frac, 0.35, 0.7, 1
 	end
 	local e = P.lastEnd
-	if e and now - e.at <= LINGER and P.ahOpen then
+	if e and e.kind == "aborted" and now - e.at <= LINGER then -- (the auction house is closed by then)
+		return L["Aborted: the auction house was closed after %d s, nothing was kept."]:format(e.secs or 0), 1, 0.9, 0.5, 0.25
+	elseif e and now - e.at <= LINGER and P.ahOpen then
 		if e.kind == "done" then
 			return L["Done: %d items kept. You can close the auction house."]:format(e.n or 0), 1, 0.3, 0.8, 0.4
 		elseif e.kind == "noanswer" then
 			return L["No answer from the game, nothing was kept."], 1, 0.9, 0.5, 0.25
+		elseif e.kind == "interrupted" then
+			return L["Price check stopped because you searched something else, nothing was kept."], 1, 0.9, 0.5, 0.25
 		elseif e.kind == "empty" then
 			return L["The game's answer was empty, nothing was kept."], 1, 0.9, 0.5, 0.25
 		end

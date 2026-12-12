@@ -2257,7 +2257,20 @@ C_MapExplorationInfo = { GetExploredMapTextures = function(mapID) return EXPLORE
 -- ({ item, level, at }). ReplicateItems answers after AH_REPLICATE_DELAY with every listing, plus
 -- AH_REPLICATE_FILLER auctions of another item (a big auction house); AH_REPLICATE_NONE: no answer.
 -- AH_REPLICATES counts the calls, AH_THROTTLED: the throttle isn't ready.
+-- The browse list (summary scan): AH_BROWSE = { { itemID, minPrice, totalQuantity }, ... } is answered 500 rows at a
+-- time (SendBrowseQuery: AUCTION_HOUSE_BROWSE_RESULTS_UPDATED, RequestMoreBrowseResults: ..._ADDED with the new
+-- rows); AH_BROWSE_QUERIES counts the queries, AH_BROWSE_MORE the requests for more, AH_BROWSE_NONE: no answer.
 AH_LISTINGS, AH_COMMODITY, AH_SILENT, AH_SEARCHES = {}, {}, {}, {}
+AH_BROWSE, AH_BROWSE_QUERIES, AH_BROWSE_MORE, AH_BROWSE_NONE = {}, 0, 0, false
+local browseShown = 0
+local function BrowseRows(a, b)
+	local out = {}
+	for i = a, math.min(b, #AH_BROWSE) do
+		local r = AH_BROWSE[i]
+		out[#out + 1] = { itemKey = { itemID = r[1], itemLevel = 0 }, minPrice = r[2], totalQuantity = r[3], appearanceLink = nil }
+	end
+	return out
+end
 AH_ANSWER_DELAY, AH_REPLICATE_DELAY, AH_REPLICATES, AH_REPLICATE_FILLER, AH_REPLICATE_NONE, AH_THROTTLED = 0.3, 1, 0, 0, false, false
 local ahAnswered, replicateRows = {}, {}
 local function AHRows(id) return ahAnswered[id] or {} end
@@ -2306,6 +2319,26 @@ C_AuctionHouse = {
 			Fire("REPLICATE_ITEM_LIST_UPDATE")
 		end)
 	end,
+	SendBrowseQuery = function(query)
+		assert(type(query) == "table" and type(query.sorts) == "table", "SendBrowseQuery: bad arguments")
+		AH_BROWSE_QUERIES = AH_BROWSE_QUERIES + 1
+		browseShown = 0
+		if AH_BROWSE_NONE then return end
+		C_Timer.After(AH_ANSWER_DELAY, function()
+			browseShown = math.min(500, #AH_BROWSE)
+			Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+		end)
+	end,
+	RequestMoreBrowseResults = function()
+		AH_BROWSE_MORE = AH_BROWSE_MORE + 1
+		C_Timer.After(AH_ANSWER_DELAY, function()
+			local from = browseShown + 1
+			browseShown = math.min(browseShown + 500, #AH_BROWSE)
+			Fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", BrowseRows(from, browseShown))
+		end)
+	end,
+	GetBrowseResults = function() return BrowseRows(1, browseShown) end,
+	HasFullBrowseResults = function() return browseShown >= #AH_BROWSE end,
 	GetNumReplicateItems = function() return #replicateRows end,
 	GetReplicateItemInfo = function(index) -- (0-based, like the game's)
 		local r = replicateRows[index + 1]
