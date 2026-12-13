@@ -2123,6 +2123,43 @@ function Wn.MakeScanButton(ah, anchor)
 	b:SetShown(anchor:IsShown())
 	b:Look()
 	Wn.scanButton = b
+
+	-- After a full scan the game never answered, but holds a list (a scan another addon asked for): this reads it.
+	-- Only there while there is such a list; its own look once a second, like the scan button's.
+	local h = CreateFrame("Button", nil, ah, "UIPanelButtonTemplate")
+	h:SetSize(130, 20)
+	h:SetPoint("RIGHT", b, "LEFT", -4, 0)
+	h:SetText(L["Use game's list"])
+	local hsince = 1
+	function h:Look()
+		local P = W.Prices
+		local s = P and P.Status and P.Status()
+		self:SetShown(anchor:IsShown() and type(s) == "table" and Num(s.held) ~= nil and not s.running)
+	end
+	h:SetScript("OnClick", function(self)
+		local P = W.Prices
+		if P and P.ReadHeld then
+			P.ReadHeld()
+		end
+		self:Look()
+		b:Look()
+	end)
+	h:SetScript("OnUpdate", function(self, elapsed)
+		hsince = hsince + (elapsed or 0)
+		if hsince >= 1 then
+			hsince = 0
+			LT.Guard("WhyPoor.heldButton", self.Look, self)
+		end
+	end)
+	h:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(L["Use game's list"])
+		GameTooltip:AddLine(L["The game didn't answer the full scan, but it still holds the list of a recent one (maybe another addon's). This reads that list as it is now. It doesn't count for the 15 minutes between scans."], 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	h:SetScript("OnLeave", Untip)
+	h:Hide()
+	Wn.heldButton = h
 end
 
 Wn.loader = CreateFrame("Frame")

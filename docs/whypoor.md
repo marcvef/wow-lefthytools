@@ -310,7 +310,7 @@ while there's nothing to do):
   and when the house closes after a note. Closing during a scan says after how many seconds it was aborted (since
   the scan was asked) and whether the game had answered yet: the numbers to find out whether an aborted
   `ReplicateItems` still counts for the game's 15-minute limit (not known yet).
-- A scan that keeps nothing says so (`P.Fallback`, a `P.Note` line): no answer in 30 s, or an empty one.
+- A scan that keeps nothing says so (`P.Fallback`, a `P.Note` line): no answer in time (a full scan 90 s, a price check 30 s), or an empty one.
   `P.lastEnd = { kind = "done" | "cancelled" | "aborted" | "interrupted" | "noanswer" | "empty", n, at, secs, came }`
   records how the last scan ended (aborted: the house closed before it was kept, `secs` after the ask, `came`: the
   game's answer had come). The 15-minute limit is the game's; WhyPoor? stores its own time (`replicated`) and
@@ -345,8 +345,15 @@ while there's nothing to do):
   whole stack), the `owner` and the `itemID`; rows without a buyout (bids only) aren't counted; my own
   (`owner` is my name) count in how many are listed, not in the lowest. Then it's kept, also in slices: every
   item in it, and every item known here that wasn't (none listed); an item not seen for 14 days goes. The
-  auction house closing while the rows are read drops the scan; once they're read it's kept. No answer in 30 s
-  or no rows: the caller's fallback items, searched one by one.
+  auction house closing while the rows are read drops the scan; once they're read it's kept. No answer in
+  `FULL_WAIT` (90 s; the clock restarts whenever the list's size changes, never past `FULL_CAP`, 180 s) or no rows:
+  the caller's fallback items, searched one by one. The event can come late or never (a 400k-listing house), so
+  `P.PollReplicate` also looks at `GetNumReplicateItems()` each tick: a size different from before the ask that
+  held still `POLL_STABLE` (1 s) counts as the answer (the same size could be an older list: no proof). No answer
+  but the game holds a list (`P.HeldCount() > 0`: other addons, e.g. Auctionator, ask `ReplicateItems` too, which
+  our `replicated` stamp doesn't see): `lastEnd.kind = "held"`, a chat note, `Status().held`, and the "Use game's
+  list" button (Window.lua `Wn.heldButton`) calls `P.ReadHeld()`: reads it as it is, only on that click, the
+  chat note says "from the game's current list", `replicated` stays untouched. Closing the house drops the offer.
 - A price for one is rounded to whole copper (0: under half a copper each).
 
 **History and judgement** (`P.Get`):
@@ -884,7 +891,7 @@ pacing and reading); Margins says what:
   scan nothing, the full scan has them). Gear without an item level from the game is searched with its
   recipe's (`P.levelHint` = `Mg.LevelHint`).
 - Everything (`Mg.ScanAll`, "Check all my recipes"): a full scan (`P.ScanFull`, every item of the auction house)
-  once the last was 15 minutes ago; too soon, no answer in 30 s or nothing in it: by items, the wanted ones
+  once the last was 15 minutes ago; too soon, no answer in 90 s or nothing in it: by items, the wanted ones
   without a price younger than 30 minutes (`FRESH`), so a scan that stopped goes on where it was (the button
   says "Go on (N left)").
 - The auction house closing ends a scan by items; Stop (`Mg.Cancel`) too. `Mg.Status` is the engine's

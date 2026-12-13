@@ -1695,6 +1695,15 @@ L["Auction house: scanning..."] = "Auktionshaus: Scan läuft ..."
 L["Auction house closed, scan cancelled."] = "Auktionshaus geschlossen, Scan abgebrochen."
 L["Auction house closed."] = "Auktionshaus geschlossen."
 L["Auction house: the game gave no answer in 30 seconds, nothing was kept."] = "Auktionshaus: Das Spiel hat 30 Sekunden lang nicht geantwortet, nichts wurde gespeichert."
+L["Auction house: scan done from the game's current list (%d items)."] = "Auktionshaus: Scan aus der aktuellen Liste des Spiels fertig (%d Items)."
+L["Auction house: reading the game's current list..."] = "Auktionshaus: Aktuelle Liste des Spiels wird gelesen ..."
+L["Auction house: the game gave no answer in %d seconds, nothing was kept."] = "Auktionshaus: Das Spiel hat %d Sekunden lang nicht geantwortet, nichts wurde gespeichert."
+L["Auction house: the game didn't answer (probably a full scan ran in the last 15 minutes, possibly from another addon). Its current list has %d listings: the Use game's list button reads it."] =
+	"Auktionshaus: Das Spiel hat nicht geantwortet (wahrscheinlich lief in den letzten 15 Minuten ein kompletter Scan, vielleicht von einem anderen Addon). Seine aktuelle Liste hat %d Angebote: Der Button Spiel-Liste nutzen liest sie."
+L["No answer from the game, but it holds a list of %d listings: use the Use game's list button."] = "Keine Antwort vom Spiel, aber es hält eine Liste mit %d Angeboten: nimm den Button Spiel-Liste nutzen."
+L["Use game's list"] = "Spiel-Liste nutzen"
+L["The game didn't answer the full scan, but it still holds the list of a recent one (maybe another addon's). This reads that list as it is now. It doesn't count for the 15 minutes between scans."] =
+	"Das Spiel hat den kompletten Scan nicht beantwortet, hält aber noch die Liste eines kürzlichen (vielleicht von einem anderen Addon). Das liest diese Liste so, wie sie jetzt ist. Sie zählt nicht für die 15 Minuten zwischen zwei Scans."
 L["Auction house: the game's answer was empty, nothing was kept."] = "Auktionshaus: Die Antwort des Spiels war leer, nichts wurde gespeichert."
 L["Show the progress of auction house scans"] = "Fortschritt von Auktionshaus-Scans anzeigen"
 L["A small window at the auction house while a whole scan runs: waiting for the game, how many listings are read, and when it is safe to close the auction house. It also says when a scan ended without keeping anything."] =

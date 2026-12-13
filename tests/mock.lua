@@ -2272,7 +2272,12 @@ local function BrowseRows(a, b)
 	return out
 end
 AH_ANSWER_DELAY, AH_REPLICATE_DELAY, AH_REPLICATES, AH_REPLICATE_FILLER, AH_REPLICATE_NONE, AH_THROTTLED = 0.3, 1, 0, 0, false, false
+-- AH_REPLICATE_SILENT: the list arrives but REPLICATE_ITEM_LIST_UPDATE never fires; AH_REPLICATE_CLEAR(): the game
+-- holds no list (a fresh client); AH_REPLICATE_HOLD(n): it holds n listings from someone else's scan.
+AH_REPLICATE_SILENT = false
 local ahAnswered, replicateRows = {}, {}
+function AH_REPLICATE_CLEAR() replicateRows = {} end
+function AH_REPLICATE_HOLD(n) replicateRows = {}; for i = 1, n do replicateRows[i] = { 999999, 100 + i, 1 } end end
 local function AHRows(id) return ahAnswered[id] or {} end
 local function AHTotal(id) local n = 0; for _, r in ipairs(AHRows(id)) do n = n + r[2] end return n end
 C_AuctionHouse = {
@@ -2316,7 +2321,7 @@ C_AuctionHouse = {
 				for _, r in ipairs(rows) do replicateRows[#replicateRows + 1] = { id, r[1] * r[2], r[2] } end
 			end
 			for i = 1, AH_REPLICATE_FILLER do replicateRows[#replicateRows + 1] = { 999999, 100 + i, 1 } end
-			Fire("REPLICATE_ITEM_LIST_UPDATE")
+			if not AH_REPLICATE_SILENT then Fire("REPLICATE_ITEM_LIST_UPDATE") end
 		end)
 	end,
 	SendBrowseQuery = function(query)

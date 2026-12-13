@@ -152,7 +152,9 @@ AH_REPLICATE_NONE = true
 local fellBack = false
 check(P.ScanFull(function() fellBack = true; return { CLOTH } end), "asked again")
 Wait(31)
-check(fellBack, "no answer in 30 s: the fallback's items")
+check(not fellBack and P.Status().running, "30 s without an answer: still waiting (a full scan waits 90 s)")
+Wait(61)
+check(fellBack, "no answer in 90 s: the fallback's items")
 Wait(2)
 check(not P.Status().running, "and those searched")
 AH_REPLICATE_NONE = false
@@ -555,12 +557,15 @@ do
 	-- no answer in 30 s
 	lines = {}
 	AH_REPLICATE_NONE = true
+	AH_REPLICATE_CLEAR() -- (the game holds no list at all)
 	DB().replicated = time() - 1000
 	Fire("AUCTION_HOUSE_SHOW")
 	P.ScanFull(nil, true)
 	Wait(31)
-	check(table.concat(lines, " | "):find("no answer in 30 seconds", 1, true) and P.lastEnd.kind == "noanswer",
-		"no answer: the note says nothing was kept")
+	check(P.Status().running, "no answer after 30 s: still waiting")
+	Wait(61)
+	check(table.concat(lines, " | "):find("gave no answer in 9", 1, true) and P.lastEnd.kind == "noanswer" and not P.Status().held,
+		"no answer in 90 s: the note says nothing was kept")
 	check(not Frame():IsShown(), "window off (setting): stays hidden")
 	WPdb.scanWindow = true
 	Fire("AUCTION_HOUSE_CLOSED")
@@ -580,6 +585,75 @@ do
 	AH_LISTINGS, AH_REPLICATE_FILLER, AH_LISTINGS_SAVED = AH_LISTINGS_SAVED, filler, nil
 	Fire("AUCTION_HOUSE_CLOSED")
 	Wait(0.1)
+	print = oldp
+end
+
+section("WhyPoor? prices: a full scan the game answers late, silently, or not for another addon's scan")
+do
+	local lines, oldp = {}, print
+	print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+	WPdb.scanWindow = true
+	DB().summarized = time()
+	local function Run(max)
+		for _ = 1, max do
+			Wait(1 / 60)
+			if not P.Status().running then break end
+		end
+	end
+	-- the event never fires, the list arrives: polled
+	AH_REPLICATE_NONE, AH_REPLICATE_SILENT = false, true
+	AH_REPLICATE_CLEAR()
+	local old = time() - 1000
+	DB().replicated = old
+	Fire("AUCTION_HOUSE_SHOW")
+	check(P.ScanFull(nil, true), "asked")
+	Wait(0.5)
+	check(P.scan and not P.scan.came, "not answered yet")
+	Run(1200)
+	check(P.lastEnd.kind == "done" and P.lastEnd.came, "no event, but the list came: noticed by looking, read and kept")
+	check(DB().replicated > old, "and counted as the game's answer")
+	Fire("AUCTION_HOUSE_CLOSED")
+	Wait(0.1)
+	-- another addon's list is held, ours is never answered
+	AH_REPLICATE_NONE, AH_REPLICATE_SILENT = true, false
+	AH_REPLICATE_HOLD(50)
+	lines = {}
+	DB().replicated = old
+	Fire("AUCTION_HOUSE_SHOW")
+	check(P.ScanFull(nil, true), "asked again")
+	Wait(50)
+	check(P.Status().running and not P.scan.came, "a list of the same size as before isn't an answer")
+	Wait(45)
+	check(not P.Status().running and P.lastEnd.kind == "held" and P.lastEnd.n == 50, "no answer: ended, the game holds a list")
+	check(P.Status().held == 50, "the status offers it")
+	local text = table.concat(lines, " | ")
+	check(text:find("probably a full scan ran in the last 15 minutes, possibly from another addon", 1, true), "the note says why: " .. text)
+	check(DB().replicated == old, "our stamp isn't moved")
+	check(ns.WhyPoor.ScanWindow.frame:IsShown() and (ns.WhyPoor.ScanWindow.frame.line.text or ""):find("holds a list of 50", 1, true), "window says so")
+	check(P.ReadHeld(), "the click reads it")
+	check(not P.Status().held, "the offer is gone while it reads")
+	Run(600)
+	check(P.lastEnd.kind == "done" and P.lastEnd.n >= 1, "kept")
+	check(table.concat(lines, " | "):find("from the game's current list", 1, true), "the chat note says where it came from")
+	check(DB().replicated == old, "still not in the 15 minutes' stamp")
+	Fire("AUCTION_HOUSE_CLOSED")
+	Wait(0.1)
+	check(not P.Status().held, "closing the house drops the offer")
+	-- a list that keeps growing: waited for, but not past the cap
+	AH_REPLICATE_NONE = true
+	local gA = C_AuctionHouse.GetNumReplicateItems
+	C_AuctionHouse.GetNumReplicateItems = function() return math.floor(GetTime() * 10) end
+	lines = {}
+	Fire("AUCTION_HOUSE_SHOW")
+	check(P.ScanFull(nil, true), "asked, the list grows all the time")
+	Wait(120)
+	check(P.Status().running, "growing: waited past 90 s")
+	Wait(65)
+	check(not P.Status().running, "but not past 180 s")
+	C_AuctionHouse.GetNumReplicateItems = gA
+	Fire("AUCTION_HOUSE_CLOSED")
+	Wait(0.1)
+	AH_REPLICATE_NONE, AH_REPLICATE_SILENT = false, false
 	print = oldp
 end
 

@@ -68,7 +68,10 @@ local QUERY_GAP = 0.65         -- seconds between two searches (the game takes 1
 local QUERY_WAIT = 3           -- no answer this long: the next one
 local SETTLE = 0.2             -- after an answer came, before it's read
 local REPLICATE_GAP = 15 * 60  -- the game answers a full scan this often
-local REPLICATE_WAIT = 30      -- no full scan's answer this long: the fallback
+local REPLICATE_WAIT = 30      -- no price check's answer this long: the fallback (and the summary scan's wait)
+local FULL_WAIT = 90           -- a full scan: no answer and no change of the game's list this long: given up
+local FULL_CAP = 180           -- ...and never waited longer than this, however the list moves
+local POLL_STABLE = 1          -- the game's list counts as answered once its size held still this long
 local SUMMARY_GAP = 5 * 60     -- the automatic price check (summary scan) on opening: not again within this long
 local READ_MS = 2              -- work this long a frame at most
 local STEP = 50                -- rows or items between two looks at the clock
@@ -1055,6 +1058,7 @@ function P.Finish(scan)
 		P.lastEnd = { kind = kind, n = scan.n or 0, at = GetTime(), secs = scan.abortSecs, came = scan.came ~= nil }
 		if scan.committing then
 			P.Note((scan.kind == "summary" and L["Auction house: prices checked (%d items)."]
+				or scan.held and L["Auction house: scan done from the game's current list (%d items)."]
 				or L["Auction house: scan done (%d items)."]):format(scan.n or 0))
 		end
 	end
@@ -1096,13 +1100,70 @@ function P.ScanFull(fallback, manual)
 	if P.houseDue then
 		P.FindHouse() -- (opened this frame)
 	end
+	local before = P.HeldCount() -- (a list the game holds already: only a different size later counts as its answer)
 	if not pcall(C_AuctionHouse.ReplicateItems) then
 		return false
 	end
-	P.lastEnd = nil
+	P.lastEnd, P.held = nil, nil
 	P.scan = { kind = "replicate", waiting = true, sent = GetTime(), began = GetTime(), asked = time(), total = 0,
-		done = 0, fallback = fallback, key = P.openKey or P.HomeKey() }
+		done = 0, fallback = fallback, key = P.openKey or P.HomeKey(), before = before, seen = before }
 	P.Note(L["Auction house: scanning..."])
+	P.Wake()
+	P.Changed()
+	P.ShowProgress()
+	return true
+end
+
+-- How many listings the game holds from a full scan (its answer to ReplicateItems, whoever asked: other addons
+-- ask it too). 0 when there is none or the call isn't there.
+function P.HeldCount()
+	local get = C_AuctionHouse.GetNumReplicateItems
+	return get and Number(LT.Value(get)) or 0
+end
+
+-- The game answered the full scan (the event, or its list changing size and holding still): its limit counts
+-- from this ask.
+function P.ReplicateAnswered(scan)
+	if scan.came then
+		return
+	end
+	scan.came = GetTime()
+	local saved = P.Saved()
+	if saved then
+		saved.replicated = scan.asked or time()
+	end
+end
+
+-- While a full scan waits: the event may come late or not at all (a big auction house), but the list is there
+-- once the game has it. A list of the same size as before we asked is no proof (it may be an older one).
+function P.PollReplicate(scan, now)
+	local n = P.HeldCount()
+	if n ~= scan.seen then
+		scan.seen, scan.moved = n, now
+	end
+	if n > 0 and n ~= scan.before and now - (scan.moved or now) >= POLL_STABLE then
+		P.ReplicateAnswered(scan)
+	end
+end
+
+-- The player's choice (the button after a silent scan): read the list the game holds now, as it is. It is not
+-- from our ask, so the 15 minutes' stamp stays as it is.
+function P.ReadHeld()
+	if not (P.running and P.ahOpen) or P.scan or not C_AuctionHouse.GetReplicateItemInfo then
+		return false
+	end
+	local n = P.HeldCount()
+	if n <= 0 then
+		P.held = nil
+		return false
+	end
+	if P.houseDue then
+		P.FindHouse()
+	end
+	P.lastEnd, P.held = nil, nil
+	P.scan = { kind = "replicate", waiting = true, held = true, sent = GetTime(), began = GetTime(), came = GetTime(),
+		total = 0, done = 0, key = P.openKey or P.HomeKey() }
+	P.Note(L["Auction house: reading the game's current list..."])
 	P.Wake()
 	P.Changed()
 	P.ShowProgress()
@@ -1111,11 +1172,21 @@ end
 
 function P.Fallback(scan)
 	P.scan = nil
-	-- (a full scan that keeps nothing says so: no answer in REPLICATE_WAIT s, or an empty one)
+	-- (a full scan that keeps nothing says so: no answer in time, or an empty one)
 	local silent = not scan.came
-	P.lastEnd = { kind = silent and "noanswer" or "empty", n = 0, at = GetTime() }
-	P.Note(silent and L["Auction house: the game gave no answer in 30 seconds, nothing was kept."]
-		or L["Auction house: the game's answer was empty, nothing was kept."])
+	local held = silent and scan.kind == "replicate" and P.HeldCount() or 0
+	if held > 0 then
+		P.held = { n = held }
+		P.lastEnd = { kind = "held", n = held, at = GetTime() }
+		P.Note(L["Auction house: the game didn't answer (probably a full scan ran in the last 15 minutes, possibly from another addon). Its current list has %d listings: the Use game's list button reads it."]:format(held))
+	elseif silent and scan.kind == "replicate" then
+		P.lastEnd = { kind = "noanswer", n = 0, at = GetTime() }
+		P.Note(L["Auction house: the game gave no answer in %d seconds, nothing was kept."]:format(math.floor(GetTime() - scan.sent + 0.5)))
+	else
+		P.lastEnd = { kind = silent and "noanswer" or "empty", n = 0, at = GetTime() }
+		P.Note(silent and L["Auction house: the game gave no answer in 30 seconds, nothing was kept."]
+			or L["Auction house: the game's answer was empty, nothing was kept."])
+	end
 	P.ShowProgress()
 	local items = scan.fallback and scan.fallback()
 	if type(items) == "table" then
@@ -1128,7 +1199,12 @@ function P.ReplicateStep(scan, now)
 	if scan.waiting then
 		if not P.ahOpen then
 			P.Finish(scan)
-		elseif scan.came and now - scan.came >= SETTLE then
+			return
+		end
+		if not scan.came then
+			P.PollReplicate(scan, now)
+		end
+		if scan.came and now - scan.came >= SETTLE then
 			scan.waiting = false
 			scan.n = Number(LT.Value(C_AuctionHouse.GetNumReplicateItems)) or 0
 			scan.total, scan.t = scan.n, time()
@@ -1137,8 +1213,8 @@ function P.ReplicateStep(scan, now)
 			else
 				scan.co = coroutine.create(P.ReadAll)
 			end
-		elseif now - scan.sent >= REPLICATE_WAIT then
-			P.Fallback(scan) -- (no answer)
+		elseif not scan.came and (now - math.max(scan.sent, scan.moved or 0) >= FULL_WAIT or now - scan.sent >= FULL_CAP) then
+			P.Fallback(scan) -- (no answer; a list still growing gets longer, up to the cap)
 		end
 		return
 	end
@@ -1469,6 +1545,7 @@ function P.Status()
 		s.waiting, s.committing = scan.waiting == true, scan.committing == true
 	end
 	s.nextFull = select(2, P.CanReplicate())
+	s.held = P.held and P.ahOpen and not scan and P.held.n or nil -- (listings of the game's own list to read)
 	return s
 end
 
@@ -2673,7 +2750,7 @@ P.events:SetScript("OnEvent", function(_, event, a, b, c)
 		P.Changed()
 		P.Wake()
 	elseif event == "AUCTION_HOUSE_CLOSED" then
-		P.ahOpen, P.ownedAsk = false, false
+		P.ahOpen, P.ownedAsk, P.held = false, false, nil
 		local aborting = scan and not scan.committing and (scan.kind == "replicate" or scan.kind == "summary")
 		if aborting then
 			scan.abortSecs = math.max(0, math.floor(GetTime() - (scan.began or GetTime()) + 0.5))
@@ -2700,11 +2777,7 @@ P.events:SetScript("OnEvent", function(_, event, a, b, c)
 		P.Wake()
 	elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
 		if scan and scan.kind == "replicate" and scan.waiting and not scan.came then
-			scan.came = GetTime()
-			local saved = P.Saved()
-			if saved then
-				saved.replicated = scan.asked or time() -- (the game answered: its limit counts from this ask)
-			end
+			P.ReplicateAnswered(scan)
 		end
 	elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
 		if scan and scan.kind == "summary" and not scan.unsent and not scan.co then

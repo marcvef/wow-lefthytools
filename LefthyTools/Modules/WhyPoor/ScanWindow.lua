@@ -109,6 +109,8 @@ function S.State(now)
 	elseif e and now - e.at <= LINGER and P.ahOpen then
 		if e.kind == "done" then
 			return L["Done: %d items kept. You can close the auction house."]:format(e.n or 0), 1, 0.3, 0.8, 0.4
+		elseif e.kind == "held" then
+			return L["No answer from the game, but it holds a list of %d listings: use the Use game's list button."]:format(e.n or 0), 1, 0.9, 0.5, 0.25
 		elseif e.kind == "noanswer" then
 			return L["No answer from the game, nothing was kept."], 1, 0.9, 0.5, 0.25
 		elseif e.kind == "interrupted" then
