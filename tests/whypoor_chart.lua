@@ -459,6 +459,10 @@ do
 	for _, p in ipairs(band) do p.open, p.high, p.low, p.close = p.price, p.price + 1, p.price, p.price end
 	band[5].high = 90000
 	local out, n = Ch.TrimHigh(band)
+	check(Ch.Fence({ 1, 2, 3 }) == nil, "Fence: too few to judge")
+	local fp = {}
+	for i = 1, 10 do fp[i] = 100 end
+	check(Ch.Fence(fp) == 300, "Fence: three times the 75% price")
 	check(n == 0 and #out == 20 and out[5].high < 1000 and band[5].high == 90000, "a day's high above the fence is drawn at it, the data stays")
 end
 

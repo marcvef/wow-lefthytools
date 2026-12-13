@@ -767,5 +767,8 @@ ns.CHANGELOG = {
 	{ id = 253, module = "whypoor",
 		en = { "Full scan: longer wait, game's list", "On a huge auction house the Full scan no longer gives up after 30 seconds: it waits up to 90 (up to 3 minutes while the game is still filling its list) and notices the list even when the game's signal never arrives. If the game doesn't answer but holds a list (usually because another addon ran a full scan in the last 15 minutes), chat says so and a Use game's list button reads it." },
 		de = { "Voller Scan: längere Wartezeit", "Bei einem riesigen Auktionshaus gibt der Volle Scan nicht mehr nach 30 Sekunden auf: Er wartet bis zu 90 (bis zu 3 Minuten, solange das Spiel seine Liste noch füllt) und bemerkt die Liste auch, wenn das Signal des Spiels nie kommt. Antwortet das Spiel nicht, hält aber eine Liste (meist weil ein anderes Addon in den letzten 15 Minuten einen vollen Scan gemacht hat), sagt das der Chat, und ein Button Spiel-Liste nutzen liest sie." } },
+	{ id = 254, module = "whypoor",
+		en = { "Alt chart: price spikes left out", "The Alt chart in the item tooltip now leaves out absurd high prices like the main chart does, also for scans saved earlier: the real prices stay readable." },
+		de = { "Alt-Diagramm: Preisspitzen weg", "Das Alt-Diagramm im Item-Tooltip lässt absurd hohe Preise jetzt wie das Hauptdiagramm weg, auch bei früher gespeicherten Scans: Die echten Preise bleiben lesbar." } },
 	-- New entries go here, at the end.
 }

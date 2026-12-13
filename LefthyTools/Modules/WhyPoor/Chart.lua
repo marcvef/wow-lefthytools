@@ -256,19 +256,32 @@ end
 -- price, and at least three times the 75% price. Needs 8 points to judge; returns the same list when nothing is
 -- extreme, else a new one (the data layer's points aren't changed), and how many points it left out.
 Ch.OUTLIER_MIN = 8
+-- The fence for a list of prices (any order), or nil when there are too few to judge.
+function Ch.Fence(prices)
+	local n = #prices
+	if n < Ch.OUTLIER_MIN then
+		return nil
+	end
+	local sorted = {}
+	for i, v in ipairs(prices) do
+		sorted[i] = v
+	end
+	table.sort(sorted)
+	local q1, q3 = sorted[math.floor((n - 1) * 0.25) + 1], sorted[math.ceil((n - 1) * 0.75) + 1]
+	return q3 + math.max(3 * (q3 - q1), 2 * q3), sorted[n]
+end
+
 function Ch.TrimHigh(points)
 	local n = #points
-	if n < Ch.OUTLIER_MIN then
-		return points, 0
-	end
 	local prices = {}
 	for i, p in ipairs(points) do
 		prices[i] = p.price
 	end
-	table.sort(prices)
-	local q1, q3 = prices[math.floor((n - 1) * 0.25) + 1], prices[math.ceil((n - 1) * 0.75) + 1]
-	local fence = q3 + math.max(3 * (q3 - q1), 2 * q3)
-	if prices[n] <= fence then
+	local fence, top = Ch.Fence(prices)
+	if not fence then
+		return points, 0
+	end
+	if top <= fence then
 		local over
 		for _, p in ipairs(points) do
 			if (p.high or 0) > fence or (p.open or 0) > fence or (p.close or 0) > fence then

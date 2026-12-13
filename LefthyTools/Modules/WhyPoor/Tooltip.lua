@@ -123,6 +123,9 @@ function Tp.Series(item)
 	end
 	local now = time()
 	local points = Ch.Points(item, now - DAYS * DAY, now)
+	if Ch.TrimHigh then
+		points = Ch.TrimHigh(points) -- (drawn only: the saved data keeps its outliers)
+	end
 	if #points < 2 then
 		return nil
 	end
@@ -162,17 +165,44 @@ function Tp.Days(item)
 	local now = time()
 	local points = Ch.Points(item, now - DAYS * DAY, now)
 	local dists = W.Prices and W.Prices.DistByDay and W.Prices.DistByDay(item) or {}
+	-- extreme high outliers: days whose cheapest price is far out aren't drawn, a day's far listings are drawn at the fence
+	local fence
+	if Ch.Fence then
+		local lows = {}
+		for i, p in ipairs(points) do
+			lows[i] = p.low or p.price
+		end
+		fence = Ch.Fence(lows)
+	end
 	local out, day, any = {}, nil, false
 	for _, p in ipairs(points) do
 		local d = math.floor(p.t / DAY)
 		local lo = p.low or p.price
-		if d == day then
+		if fence and lo > fence then
+			-- (not drawn)
+		elseif d == day then
 			local o = out[#out]
 			o.low = math.min(o.low, lo)
 			o.qty, o.t = p.qty, p.t
 		else
-			out[#out + 1] = { t = p.t, low = lo, qty = p.qty, dist = dists[d] }
-			any = any or dists[d] ~= nil
+			local dist = dists[d]
+			if dist and fence and dist.max > fence then
+				local c = {}
+				for k, v in pairs(dist) do
+					c[k] = v
+				end
+				c.max, c.wh, c.q3 = math.min(c.max, fence), math.min(c.wh, fence), math.min(c.q3, fence)
+				c.med, c.q1, c.min = math.min(c.med, fence), math.min(c.q1, fence), math.min(c.min, fence)
+				c.out = {}
+				for _, v in ipairs(dist.out or {}) do
+					if v <= fence then
+						c.out[#c.out + 1] = v
+					end
+				end
+				dist = c
+			end
+			out[#out + 1] = { t = p.t, low = lo, qty = p.qty, dist = dist }
+			any = any or dist ~= nil
 			day = d
 		end
 	end

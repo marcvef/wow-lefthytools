@@ -1053,7 +1053,9 @@ reads the saved prices (`P.Get`, `P.History`); an item never seen on the auction
   box per day of the last 30 days (`Tp.Days`: `Ch.Points` grouped by day, each with `P.DistByDay`'s distribution when
   that day has one: the box q1 to q3, a white tick at the median, a dark dot at the mean, a whisker min to `wh`, dots
   for outliers; a day without one is a point on the price line, joined to a neighbour without; no day with one, or
-  fewer than two days: the line instead). Setting `priceTipLine` (off): the price line (`Ch.Points`, cut
+  fewer than two days: the line instead). Extreme high outliers are trimmed at draw time like in the chart window
+  (`Ch.Fence` over the days' lows: such a day isn't drawn, a day's listings above the fence are drawn at it; `Tp.Series`
+  uses `Ch.TrimHigh`), so already saved scans are covered. Setting `priceTipLine` (off): the price line (`Ch.Points`, cut
   to 30 buckets) with the usual price dotted. Both: the listed counts as bars (orange where
   fewer than in the bucket before, blue otherwise); no days of supply; time labels under the price (`Ch.Ticks`: days, hours for a short span), the bars and the dot inset so the background covers them. Built only while Alt is held, from pools made
   once, redrawn only when the item or `P.Revision()` changed.
