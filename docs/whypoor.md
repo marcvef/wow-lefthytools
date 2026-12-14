@@ -302,7 +302,8 @@ frame after `AUCTION_HOUSE_SHOW`, and at once by a scan). Neutral prices are kep
 while there's nothing to do):
 
 - Item by item (`P.ScanItems`): `C_AuctionHouse.SendSearchQuery(itemKey, price ascending, true)` one at a time,
-  0.65 s apart (the game takes 100 a minute) and only when `IsThrottledMessageSystemReady` isn't false; the
+  polite like the price check (below): 2 s apart (`POLITE_GAP`), only when `IsThrottledMessageSystemReady` isn't
+  false, never within 5 s of the player's own request or while they list an auction (`P.Paused`, status `paused`); the
   answer read 0.2 s after its event: the first 50 rows' lowest for one, my own auctions left out
   (`numOwnerItems`, `containsOwnerItem`), and the listed quantity; no rows: none listed; no answer in 3 s: the
   price stays. Gear is searched with its item level (`GetDetailedItemLevelInfo`, else `P.levelHint`: Margins'

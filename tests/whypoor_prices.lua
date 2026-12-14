@@ -586,6 +586,15 @@ do
 	Run(1200)
 	check(P.lastEnd.kind == "done" and Notes():find("another addon's full scan read", 1, true), "read and kept: " .. Notes())
 	check(DB().replicated > old, "the game's 15 minutes count from it")
+	-- item by item (Margins' recipe checks) is polite too: it waits after the player's own request
+	local searches = #AH_SEARCHES
+	C_AuctionHouse.SendSearchQuery(C_AuctionHouse.MakeItemKey(GEAR), {}, false) -- (the player)
+	check(P.ScanItems({ ORE }), "a search asked for")
+	Play(3)
+	check(#AH_SEARCHES == searches + 1 and P.scan and P.scan.paused, "the player just searched: ours waits")
+	Play(3)
+	check(#AH_SEARCHES == searches + 2, "a few quiet seconds later: asked")
+	Run(300)
 	-- our own requests aren't the player's
 	P.acted = nil
 	P.ScanItems({ ORE })

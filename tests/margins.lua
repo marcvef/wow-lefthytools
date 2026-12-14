@@ -81,10 +81,10 @@ AH_LISTINGS[LINEN] = { { 11, 3, own = true }, { 12, 20 } }
 AH_LISTINGS[BOLT_ITEM] = { { 100, 2 }, { 150, 1 } }
 local before = #AH_SEARCHES
 check(Mg.ScanRecipe(BOLT), "checked with the auction house open")
-Wait(2)
+Wait(3)
 check(#AH_SEARCHES == before + 2 and AH_SEARCHES[before + 1].item == BOLT_ITEM and AH_SEARCHES[before + 2].item == LINEN,
 	"its product, then its reagent, got " .. (#AH_SEARCHES - before))
-check(AH_SEARCHES[before + 2] and AH_SEARCHES[before + 2].at - AH_SEARCHES[before + 1].at >= 0.65, "searches 0.65 s apart (100 a minute)")
+check(AH_SEARCHES[before + 2] and AH_SEARCHES[before + 2].at - AH_SEARCHES[before + 1].at >= 2, "searches 2 s apart (the throttle stays free for the player's Post button)")
 local linen = Mg.AHPrice(LINEN)
 check(linen and linen.p == 12 and linen.q == 23 and time() - linen.t <= 2, "a commodity: the cheapest not of mine, how many listed, when")
 local bolt = Mg.AHPrice(BOLT_ITEM)
@@ -100,7 +100,7 @@ check(r.oldest == math.min(linen.t, bolt.t) and not r.few, "the prices' age; eno
 
 before = #AH_SEARCHES
 Mg.ScanRecipe(VEST)
-Wait(2)
+Wait(5)
 check(#AH_SEARCHES == before + 2 and AH_SEARCHES[before + 1].item == VEST_ITEM and AH_SEARCHES[before + 2].item == BOLT_ITEM,
 	"a vendor's thread isn't asked for")
 check(AH_SEARCHES[before + 1] and AH_SEARCHES[before + 1].level == 8, "gear is searched by its item level")
@@ -118,7 +118,7 @@ local linenAt = Mg.AHPrice(LINEN).t
 AH_SILENT[LINEN] = true
 Wait(1)
 Mg.ScanRecipe(BOLT)
-Wait(5)
+Wait(8)
 check(Mg.AHPrice(LINEN).t == linenAt and Mg.AHPrice(LINEN).p == 12, "no answer: the price it had stays")
 check(not Mg.Status().running, "and the scan goes on to the end")
 AH_SILENT[LINEN] = nil
@@ -128,7 +128,7 @@ Mg.ScanRecipe(BOLT)
 Wait(1)
 check(#AH_SEARCHES == before, "the throttle isn't ready: nothing sent")
 AH_THROTTLED = false
-Wait(2)
+Wait(3)
 check(#AH_SEARCHES == before + 2, "ready again: sent")
 EnterCombat()
 before = #AH_SEARCHES
@@ -136,7 +136,7 @@ Mg.ScanRecipe(BOLT)
 Wait(2)
 check(#AH_SEARCHES == before, "nothing asked in a fight")
 LeaveCombat()
-Wait(2)
+Wait(3)
 check(#AH_SEARCHES == before + 2, "after the fight it goes on")
 
 section("Margins: everything at once")
@@ -192,7 +192,7 @@ local frame, state, view = Wn.View()
 check(frame:IsShown() and state.tab == "crafting", "the window, on the Crafting tab")
 local _, D0 = details()
 check(D0.buttons[1] and plain(D0.buttons[1]:GetText()) == "Checking...", "the auction house open: the recipe's prices checked there at once (its button says so)")
-Wait(3)
+Wait(5)
 local entries = view.list.entries or {}
 check(#entries == 2 and entries[1].spell == BOLT and entries[2].spell == VEST, "my recipes, by gold per hour")
 local text, D = details()
@@ -252,7 +252,7 @@ before = #AH_SEARCHES
 button:Click()
 text = details()
 check(frame:IsShown() and state.tab == "crafting" and text:find("Bolt of Linen Cloth", 1, true), "it opens the Crafting tab on that recipe")
-Wait(2)
+Wait(5)
 check(#AH_SEARCHES == before + 2, "and checks it at the open auction house")
 shownRecipe = 7418 -- (an enchant: it makes no item)
 form:Init()
@@ -297,7 +297,7 @@ check(Mg.Enabled() and button:IsShown(), "on again")
 Fire("AUCTION_HOUSE_SHOW")
 AH_LISTINGS[LINEN] = { { SECRET, 5 } }
 Mg.ScanRecipe(BOLT)
-Wait(2)
+Wait(5)
 check(Mg.AHPrice(LINEN) and Mg.AHPrice(LINEN).p == nil, "a secret price isn't taken")
 Fire("AUCTION_HOUSE_CLOSED")
 Wait(1)

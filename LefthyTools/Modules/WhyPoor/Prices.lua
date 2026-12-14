@@ -66,7 +66,7 @@ local DAYS = 14                -- days of daily lows and listing distributions k
 local LOW_DAYS = 90            -- items store: a day older than DAYS keeps only its low (and count) this long
 local KEEP = DAYS * DAY        -- an item's data not seen for this long goes
 local HALF_LIFE = 7            -- days: a daily low counts half as much as today's after this long
-local QUERY_GAP = 0.65         -- seconds between two searches (the game takes 100 a minute)
+local QUERY_GAP = 0.65         -- seconds between our owned-auctions ask and the last request (the game takes 100 a minute)
 local QUERY_WAIT = 3           -- no answer this long: the next one
 local SETTLE = 0.2             -- after an answer came, before it's read
 local REPLICATE_GAP = 15 * 60  -- the game answers a full scan this often
@@ -1061,8 +1061,12 @@ function P.SearchStep(scan, now)
 		P.Finish(scan)
 		return
 	end
+	-- polite like the price check: the Post button and the player's searches need the same throttle, so a search
+	-- only POLITE_GAP after our last, never within IDLE of the player's own request or while they list an auction
+	local paused = P.Paused(now)
+	scan.paused = paused or nil
 	local ready = LT.Value(A.IsThrottledMessageSystemReady)
-	if now - P.lastSend < QUERY_GAP or ready == false then
+	if paused or now - P.lastSend < POLITE_GAP or ready == false then
 		return
 	end
 	scan.i = scan.i + 1

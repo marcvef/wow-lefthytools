@@ -773,5 +773,8 @@ ns.CHANGELOG = {
 	{ id = 255, module = "whypoor",
 		en = { "Auction house usable while scanning", "Opening the auction house runs a full scan again (once the game allows one), which doesn't block searching, buying or selling; closed before it was read, the next opening reads it without asking again. The price check is its own button now and waits whenever you use the auction house. Your own searches and other addons' full scans (Auctionator...) count as prices too." },
 		de = { "Auktionshaus bleibt beim Scannen nutzbar", "Beim Öffnen des Auktionshauses läuft wieder ein voller Scan (sobald das Spiel einen erlaubt), der Suchen, Kaufen und Verkaufen nicht blockiert; schließt du vorher, liest das nächste Öffnen ihn, ohne neu zu fragen. Die Preisprüfung hat jetzt einen eigenen Button und wartet, sobald du das Auktionshaus benutzt. Deine eigenen Suchen und die vollen Scans anderer Addons (Auctionator ...) zählen auch als Preise." } },
+	{ id = 256, module = "whypoor",
+		en = { "Margins checks wait for you", "The recipe price checks at the auction house (Margins) now wait the same way: a search every 2 seconds, and none while you search, buy or list an auction, so the Post button stays usable." },
+		de = { "Margins-Prüfungen warten auf dich", "Die Rezept-Preisprüfungen am Auktionshaus (Margins) warten jetzt genauso: eine Suche alle 2 Sekunden und keine, während du suchst, kaufst oder eine Auktion erstellst, sodass der Button zum Einstellen nutzbar bleibt." } },
 	-- New entries go here, at the end.
 }
