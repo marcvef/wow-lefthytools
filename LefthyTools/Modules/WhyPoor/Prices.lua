@@ -42,7 +42,9 @@ ns.WhyPoor = W
 --   }
 --   replicated = t                         the last ReplicateItems the game answered (it answers one every 15 min; an
 --                                          aborted one that got no answer isn't kept: nobody knows if it counts)
---   summarized = t                         the last automatic price check (summary scan) kept
+--   summarized = t                         the last price check (summary scan) kept
+--   unread = { at, n }                     our full scan the house closed on while it was read: the game's list (n
+--                                          listings, answered at) read on the next opening (P.ResumeHeld)
 --   vendor[item] = copper                  what a merchant asked for one (any realm; seen in its window)
 --   posted[auctionID] = "<item>,<qty>,<t>,<house>[,d]"  my auctions, to tell what sold (d: counted or gone)
 --   deposit[item] = "<dur>,<d1>,<n>,<dn>"  the game's deposit for one and for n (duration index dur)
@@ -72,7 +74,10 @@ local REPLICATE_WAIT = 30      -- no price check's answer this long: the fallbac
 local FULL_WAIT = 90           -- a full scan: no answer and no change of the game's list this long: given up
 local FULL_CAP = 180           -- ...and never waited longer than this, however the list moves
 local POLL_STABLE = 1          -- the game's list counts as answered once its size held still this long
-local SUMMARY_GAP = 5 * 60     -- the automatic price check (summary scan) on opening: not again within this long
+local SUMMARY_GAP = 5 * 60     -- (unused since the price check is the button's only; kept for older saved data)
+local POLITE_GAP = 2           -- the price check: seconds between two of its pages (the throttle stays free for the player)
+local IDLE = 5                 -- the price check waits this long after the player's own request to the auction house
+local SEEN_MAX = 50            -- the player's searches waiting to be read at most
 local READ_MS = 2              -- work this long a frame at most
 local STEP = 50                -- rows or items between two looks at the clock
 local SEARCH_ROWS = 50         -- an item's search rows looked at for the lowest price for one
@@ -111,6 +116,8 @@ P.decoded = {}      -- [house key] = { [item] = { text, entry } }
 P.long = {}         -- [house key] = { [item] = { scans text, daily text, scans, days } } (P.LongEntry)
 P.asked = {}        -- items whose data was asked for
 P.notes = {}        -- auction notifications waiting for the driver
+P.seen = {}         -- [item] = { key, at }: the player's own searches answered, waiting to be read (P.ReadSeen)
+P.seenN = 0         -- how many
 P.wants = {}        -- who wants the engine besides the two modules (P.Want)
 
 local function Number(v)
@@ -886,15 +893,24 @@ function P.Tick()
 	elseif scan and not P.ahOpen and not scan.committing then
 		P.Finish(scan)
 	end
-	-- The auction house opened: a whole scan when the game allows one again (WhyPoor? on, its setting autoScan;
-	-- Margins alone scans when asked, as it always did).
-	if P.autoScan and not fight and not P.scan then
+	-- Another addon asked the game for a full scan: read as soon as nothing of ours runs.
+	if P.foreign and not fight and not P.scan and P.ahOpen then
+		P.StartForeign(now)
+	end
+	-- The player's own searches (and the Sell tab's): their answers are prices too.
+	if next(P.seen) and not fight then
+		P.ReadSeen(now)
+	end
+	-- The auction house opened: a full scan when the game allows one again (WhyPoor? on, its setting autoScan;
+	-- Margins alone scans when asked, as it always did). One request, read locally: the auction house stays
+	-- usable. Within the 15 minutes nothing is asked, but a list of ours the house closed on is read now.
+	if P.autoScan and not fight and not P.scan and not P.foreign then
 		P.autoScan = false
 		local m = W.module
 		if P.ahOpen and m and m.enabled and type(m.db) == "table" and m.db.autoScan ~= false then
-			-- (the quick price check: every item's lowest price and how many are listed; the full scan, with every
-			-- listing, only starts from its button)
-			P.ScanSummary(true)
+			if not P.ScanFull() then
+				P.ResumeHeld()
+			end
 		end
 	end
 	if P.ownedAsk and P.ahOpen and not fight and not (P.scan and P.scan.inflight) then
@@ -927,8 +943,8 @@ end)
 
 -- Whether the driver has work.
 function P.Busy()
-	return (P.scan or P.merchantDue or P.houseDue or P.ownedDue or P.notes[1] or P.job or P.autoScan
-		or (P.ownedAsk and P.ahOpen)) and true or false
+	return (P.scan or P.merchantDue or P.houseDue or P.ownedDue or P.notes[1] or P.job or P.autoScan or P.foreign
+		or next(P.seen) or (P.ownedAsk and P.ahOpen)) and true or false
 end
 
 ---------------------------------------------------------------------------
@@ -936,6 +952,15 @@ end
 ---------------------------------------------------------------------------
 
 local SORTS = { { sortOrder = Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price or 0, reverseSort = false } }
+
+-- Our own requests to the auction house go through here, so the hooks (P.Hook) tell them from the player's and
+-- other addons'. True when the call went through.
+function P.Ask(fn, ...)
+	P.asking = true
+	local ok = pcall(fn, ...)
+	P.asking = false
+	return ok
+end
 
 -- The item's key for a search: gear by its item level (the game's, else P.levelHint's: Margins' recipe), the
 -- rest without (as the auction house lists them).
@@ -955,8 +980,9 @@ function P.ItemKey(item)
 	return made and type(key) == "table" and key or nil
 end
 
--- An item's search answer: the lowest buyout for one (my own auctions left out) and how many are listed.
-function P.ReadResults(item, key)
+-- An item's search answer: the lowest buyout for one (my own auctions left out) and how many are listed. rows:
+-- how many rows of an item (not commodity) search are looked at (default SEARCH_ROWS: ours are sorted by price).
+function P.ReadResults(item, key, rows)
 	local A = C_AuctionHouse
 	local best
 	local n = Number(LT.Value(A.GetNumCommoditySearchResults, item)) or 0
@@ -971,7 +997,7 @@ function P.ReadResults(item, key)
 		return best, Number(LT.Value(A.GetCommoditySearchResultsQuantity, item)) or 0
 	end
 	n = key and Number(LT.Value(A.GetNumItemSearchResults, key)) or 0
-	for i = 1, math.min(n, SEARCH_ROWS) do
+	for i = 1, math.min(n, rows or SEARCH_ROWS) do
 		local row = LT.Value(A.GetItemSearchResultInfo, key, i)
 		local buyout, count = type(row) == "table" and Number(row.buyoutAmount), type(row) == "table" and Number(row.quantity)
 		if buyout and buyout > 0 and count and count > 0 and row.containsOwnerItem ~= true then
@@ -1041,12 +1067,78 @@ function P.SearchStep(scan, now)
 	end
 	scan.i = scan.i + 1
 	local key = P.ItemKey(item)
-	if not (key and pcall(A.SendSearchQuery, key, SORTS, true)) then
+	if not (key and P.Ask(A.SendSearchQuery, key, SORTS, true)) then
 		scan.done = scan.done + 1
 		return
 	end
 	P.lastSend = now
 	scan.inflight = { item = item, key = key, sent = now }
+end
+
+-- The player's own searches (Blizzard's Buy and Sell tabs, other addons): each answer read once it settled, like
+-- one of ours. A commodity's rows come cheapest first; an item's in the player's sort, so only a complete
+-- answer (every row there) is read, all of it.
+function P.ReadSeen(now)
+	local A = C_AuctionHouse
+	local key = P.openKey or P.HomeKey()
+	for item, s in pairs(P.seen) do
+		if now - s.at >= SETTLE then
+			P.seen[item], P.seenN = nil, P.seenN - 1
+			if P.ahOpen then
+				if (Number(LT.Value(A.GetNumCommoditySearchResults, item)) or 0) > 0 then
+					P.Store(key, item, P.ReadResults(item))
+				elseif s.key and A.HasFullItemSearchResults and LT.Value(A.HasFullItemSearchResults, s.key) == true then
+					local n = Number(LT.Value(A.GetNumItemSearchResults, s.key)) or 0
+					if n > 0 then -- (no rows: it may be a key of another item level, nothing to say)
+						P.Store(key, item, P.ReadResults(item, s.key, n))
+					end
+				end
+			end
+			return -- (one a frame)
+		end
+	end
+end
+
+-- The hooks on the auction house's requests (once, at the engine's start): ours go through P.Ask; anyone else's is
+-- the player's (or another addon's) and the price check holds back for it (P.acted, P.Paused). Their browse
+-- search replaces our list: the price check ends there. Another addon's ReplicateItems is read too (P.Foreign).
+-- Post-hooks: the game's and other addons' calls aren't touched.
+local PLAYER_CALLS = { "SendSearchQuery", "SendSellSearchQuery", "SendBrowseQuery", "RequestMoreBrowseResults",
+	"RequestMoreItemSearchResults", "RequestMoreCommoditySearchResults", "RefreshItemSearchResults",
+	"RefreshCommoditySearchResults", "PostItem", "PostCommodity", "PlaceBid", "StartCommoditiesPurchase",
+	"ConfirmCommoditiesPurchase", "CancelAuction", "QueryOwnedAuctions", "QueryBids" }
+function P.Hook()
+	local A = C_AuctionHouse
+	if P.hooked or type(A) ~= "table" then
+		return
+	end
+	P.hooked = true
+	for _, name in ipairs(PLAYER_CALLS) do
+		if type(A[name]) == "function" then
+			hooksecurefunc(A, name, function()
+				if not P.asking and P.running then
+					P.Acted(name)
+				end
+			end)
+		end
+	end
+	if type(A.ReplicateItems) == "function" then
+		hooksecurefunc(A, "ReplicateItems", function()
+			if not P.asking and P.running then
+				P.Foreign()
+			end
+		end)
+	end
+end
+
+-- Someone else's request to the auction house (only a note: the driver does the rest).
+function P.Acted(name)
+	P.acted = GetTime()
+	local scan = P.scan
+	if scan and scan.kind == "summary" and name == "SendBrowseQuery" and not scan.unsent then
+		scan.replaced = true
+		P.Wake()
+	end
 end
 
 function P.Finish(scan)
@@ -1057,7 +1149,10 @@ function P.Finish(scan)
 		local kind = scan.committing and "done" or scan.abortSecs and "aborted" or "cancelled"
 		P.lastEnd = { kind = kind, n = scan.n or 0, at = GetTime(), secs = scan.abortSecs, came = scan.came ~= nil }
 		if scan.committing then
-			P.Note((scan.kind == "summary" and L["Auction house: prices checked (%d items)."]
+			P.Note((scan.kind == "summary" and (scan.closed and L["Auction house closed during the price check: the %d items read so far are kept."]
+					or scan.partial and L["Auction house: price check stopped for you, the %d items read so far are kept."]
+					or L["Auction house: prices checked (%d items)."])
+				or scan.foreign and L["Auction house: another addon's full scan read (%d items)."]
 				or scan.held and L["Auction house: scan done from the game's current list (%d items)."]
 				or L["Auction house: scan done (%d items)."]):format(scan.n or 0))
 		end
@@ -1101,10 +1196,14 @@ function P.ScanFull(fallback, manual)
 		P.FindHouse() -- (opened this frame)
 	end
 	local before = P.HeldCount() -- (a list the game holds already: only a different size later counts as its answer)
-	if not pcall(C_AuctionHouse.ReplicateItems) then
+	if not P.Ask(C_AuctionHouse.ReplicateItems) then
 		return false
 	end
-	P.lastEnd, P.held = nil, nil
+	local saved = P.Saved()
+	if saved then
+		saved.unread = nil -- (the game's list will be a new one)
+	end
+	P.lastEnd, P.held, P.foreign = nil, nil, nil
 	P.scan = { kind = "replicate", waiting = true, sent = GetTime(), began = GetTime(), asked = time(), total = 0,
 		done = 0, fallback = fallback, key = P.openKey or P.HomeKey(), before = before, seen = before }
 	P.Note(L["Auction house: scanning..."])
@@ -1170,8 +1269,75 @@ function P.ReadHeld()
 	return true
 end
 
+-- Another addon asked for a full scan (the ReplicateItems hook): its answer is read too, as soon as nothing else
+-- of ours runs. The game's 15 minutes count from that ask as from ours.
+function P.Foreign()
+	if not (P.running and P.ahOpen) then
+		return
+	end
+	local scan = P.scan
+	if scan and scan.kind == "replicate" and not scan.committing and not scan.co then
+		return -- (ours waits for the game's list already: the same answer)
+	end
+	P.foreign = { sent = GetTime(), asked = time(), before = P.HeldCount() }
+	P.Wake()
+end
+
+-- The driver: starts reading another addon's full scan (P.Foreign) once nothing else of ours runs.
+function P.StartForeign(now)
+	local f = P.foreign
+	P.foreign = nil
+	if now - f.sent >= FULL_CAP then
+		return
+	end
+	if P.houseDue then
+		P.FindHouse()
+	end
+	P.lastEnd, P.held = nil, nil
+	P.scan = { kind = "replicate", waiting = true, foreign = true, sent = f.sent, began = GetTime(), asked = f.asked,
+		total = 0, done = 0, key = P.openKey or P.HomeKey(), before = f.before, seen = f.before }
+	if f.came then
+		P.ReplicateAnswered(P.scan)
+	end
+	P.Note(L["Auction house: another addon asked for a full scan, WhyPoor? reads it too..."])
+	P.Changed()
+	P.ShowProgress()
+end
+
+-- Opening the auction house within the game's 15 minutes after ours was answered but closed before it was read:
+-- the game still holds that list (the same size as it was), so it's read now without asking again. True when
+-- it started.
+function P.ResumeHeld()
+	local saved = P.Saved()
+	local u = saved and type(saved.unread) == "table" and saved.unread
+	if not u or not (P.running and P.ahOpen) or P.scan or not C_AuctionHouse.GetReplicateItemInfo then
+		return false
+	end
+	if time() - (Number(u.at) or 0) >= REPLICATE_GAP or Number(u.n) ~= P.HeldCount() or P.HeldCount() <= 0 then
+		saved.unread = nil
+		return false
+	end
+	saved.unread = nil
+	if P.houseDue then
+		P.FindHouse()
+	end
+	P.lastEnd, P.held = nil, nil
+	P.scan = { kind = "replicate", waiting = true, held = true, resumed = true, sent = GetTime(), began = GetTime(),
+		came = GetTime(), at = Number(u.at), total = 0, done = 0, key = P.openKey or P.HomeKey() }
+	P.Note(L["Auction house: reading the full scan the game still holds (the auction house closed before it was read)..."])
+	P.Wake()
+	P.Changed()
+	P.ShowProgress()
+	return true
+end
+
 function P.Fallback(scan)
 	P.scan = nil
+	if scan.foreign then -- (another addon's scan we only listened to: no answer is its business, not a note)
+		P.ShowProgress()
+		P.Changed()
+		return
+	end
 	-- (a full scan that keeps nothing says so: no answer in time, or an empty one)
 	local silent = not scan.came
 	local held = silent and scan.kind == "replicate" and P.HeldCount() or 0
@@ -1207,7 +1373,7 @@ function P.ReplicateStep(scan, now)
 		if scan.came and now - scan.came >= SETTLE then
 			scan.waiting = false
 			scan.n = Number(LT.Value(C_AuctionHouse.GetNumReplicateItems)) or 0
-			scan.total, scan.t = scan.n, time()
+			scan.total, scan.t = scan.n, scan.at or time() -- (at: a list held since then, P.ResumeHeld)
 			if scan.n == 0 or not C_AuctionHouse.GetReplicateItemInfo then
 				P.Fallback(scan)
 			else
@@ -1227,11 +1393,14 @@ function P.ReplicateStep(scan, now)
 	end
 end
 
--- The quick price check (a summary scan, what Auctionator calls its default scan): the game's browse list of the
+-- The price check (a summary scan, what Auctionator calls its default scan): the game's browse list of the
 -- whole auction house, 500 items at a time, each with its lowest price and how many are listed. No single
--- listings (no spread, no flow between two scans), but the game doesn't hold it back for 15 minutes. auto: the
--- one on opening, not again within SUMMARY_GAP. True when it started.
-function P.ScanSummary(auto)
+-- listings (no spread, no flow between two scans), but the game doesn't hold it back for 15 minutes. Only from
+-- its button, and polite: the Post button and the player's searches need the same throttle, so a page is asked
+-- only POLITE_GAP after the last, never within IDLE of the player's own request and never while they list an
+-- auction. Each page's rows are taken as they come: the player's own browse search (it replaces our list) ends
+-- it early and what was read is kept (partial: items not seen yet aren't "none listed"). True when it started.
+function P.ScanSummary()
 	local A = C_AuctionHouse
 	if not (P.running and P.ahOpen) or P.scan then
 		return false
@@ -1239,16 +1408,12 @@ function P.ScanSummary(auto)
 	if not (A.SendBrowseQuery and A.RequestMoreBrowseResults and A.GetBrowseResults and A.HasFullBrowseResults) then
 		return false
 	end
-	local saved = P.Saved()
-	if auto and saved and time() - (Number(saved.summarized) or 0) < SUMMARY_GAP then
-		return false
-	end
 	if P.houseDue then
 		P.FindHouse() -- (opened this frame)
 	end
 	P.lastEnd = nil
 	P.scan = { kind = "summary", waiting = true, unsent = true, sent = GetTime(), began = GetTime(), total = 0, done = 0,
-		count = 0, key = P.openKey or P.HomeKey() }
+		count = 0, found = {}, n = 0, batches = {}, key = P.openKey or P.HomeKey() }
 	P.Note(L["Auction house: checking prices..."])
 	P.Wake()
 	P.Changed()
@@ -1256,97 +1421,35 @@ function P.ScanSummary(auto)
 	return true
 end
 
--- The browse list's events while a summary scan runs: the first UPDATED is the answer to the query, ADDED the
--- following batches (their rows counted). A later UPDATED is a row refreshed or the player's own search.
+-- The browse list's events while a price check runs: the first UPDATED is the answer to the query (its rows
+-- copied once), ADDED the following batches (their rows come with it). A later UPDATED is a row refreshed or
+-- someone else's browse search. The rows are only queued here; the driver reads them.
 function P.SummaryEvent(scan, event, added)
+	local rows
 	if event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" then
 		if scan.started then
 			scan.dirty = true
 			return
 		end
 		scan.started = true
-		local list = LT.Value(C_AuctionHouse.GetBrowseResults)
-		scan.count = type(list) == "table" and #list or 0
+		rows = LT.Value(C_AuctionHouse.GetBrowseResults)
 	else
-		scan.count = scan.count + (type(added) == "table" and #added or 0)
+		rows = added
+	end
+	if type(rows) == "table" and rows[1] then
+		scan.batches[#scan.batches + 1] = rows
+		scan.count = scan.count + #rows
 	end
 	scan.came, scan.waiting, scan.done = GetTime(), false, scan.count
 	P.Wake()
 end
 
-function P.SummaryStep(scan, now)
-	local A = C_AuctionHouse
-	if not scan.committing and not P.ahOpen then
-		P.Finish(scan)
-		return
-	end
-	if scan.co then
-		if not P.Resume(scan.co, scan) then
-			P.Finish(scan)
-		end
-		return
-	end
-	local ready = LT.Value(A.IsThrottledMessageSystemReady)
-	local free = now - P.lastSend >= QUERY_GAP and ready ~= false
-	if scan.unsent then
-		if free then
-			if pcall(A.SendBrowseQuery, { searchString = "", sorts = {}, filters = {}, itemClassFilters = {} }) then
-				P.lastSend, scan.unsent, scan.sent = now, nil, now
-				return
-			end
-			P.Fallback(scan)
-		elseif now - scan.sent >= REPLICATE_WAIT then
-			P.Fallback(scan)
-		end
-		return
-	end
-	if not scan.came then
-		if now - scan.sent >= REPLICATE_WAIT then
-			P.Fallback(scan) -- (no answer)
-		end
-		return
-	end
-	if now - scan.came < SETTLE then
-		return
-	end
-	if LT.Value(A.HasFullBrowseResults) == true then
-		local list = LT.Value(A.GetBrowseResults)
-		local n = type(list) == "table" and #list or 0
-		if n == 0 then
-			scan.came = nil
-			P.Fallback(scan)
-		elseif scan.dirty and n ~= scan.count then
-			P.scan = nil -- (the player searched something else meanwhile: what's in the list isn't the whole house)
-			P.lastEnd = { kind = "interrupted", n = 0, at = GetTime() }
-			P.Note(L["Auction house: price check stopped because you searched something else. Nothing was kept."])
-			P.Changed()
-			P.ShowProgress()
-		else
-			scan.list, scan.t, scan.total = list, time(), n
-			scan.co = coroutine.create(P.ReadSummary)
-		end
-		return
-	end
-	if free then
-		if pcall(A.RequestMoreBrowseResults) then
-			P.lastSend, scan.sent, scan.came = now, now, nil
-		else
-			scan.came = nil
-			P.Fallback(scan)
-		end
-	elseif now - scan.came >= REPLICATE_WAIT then
-		scan.came = nil
-		P.Fallback(scan)
-	end
-end
-
--- The coroutine reading a summary scan's list, then keeping it: per item its lowest price (the game's minPrice,
--- my own listings included: browse rows don't say) and the quantity, all rows of its item keys together.
-function P.ReadSummary(scan)
-	local list, found, n = scan.list, {}, 0
-	scan.list = nil
-	for i = 1, #list do
-		local r = list[i]
+-- One batch of browse rows into the price check's items: per item its lowest price (the game's minPrice, my own
+-- listings included: browse rows don't say) and the quantity, all rows of its item keys together.
+function P.TakeRows(scan, rows)
+	local found = scan.found
+	for i = 1, #rows do
+		local r = rows[i]
 		local key = type(r) == "table" and r.itemKey
 		local item = type(key) == "table" and Number(key.itemID)
 		local qty, price = type(r) == "table" and Number(r.totalQuantity), type(r) == "table" and Number(r.minPrice)
@@ -1355,21 +1458,123 @@ function P.ReadSummary(scan)
 			if not f then
 				f = { q = 0 }
 				found[item] = f
-				n = n + 1
+				scan.n = scan.n + 1
 			end
 			f.q = f.q + qty
 			f.p = math.min(f.p or math.huge, price)
 		end
-		if i % STEP == 0 then
-			scan.done = i
-			P.Yield()
-			if not P.ahOpen then
+	end
+end
+
+-- Whether the price check holds back for the player: their own request to the auction house a moment ago, or an
+-- auction being listed (the Post button waits for the throttle).
+function P.Paused(now)
+	if now - (P.acted or -math.huge) < IDLE then
+		return true
+	end
+	local ah = _G.AuctionHouseFrame
+	if type(ah) == "table" and ah.IsListingAuctions then
+		local ok, listing = pcall(ah.IsListingAuctions, ah)
+		return ok and listing == true
+	end
+	return false
+end
+
+-- The price check ends: what was read is kept (partial: not the whole house), nothing read: the fallback note.
+function P.EndSummary(scan, partial)
+	if scan.n == 0 and scan.replaced then
+		P.Finish(scan) -- (the player's own search came first: nothing read, nothing to say)
+		return
+	end
+	if scan.n == 0 then
+		scan.came = scan.started and GetTime() or nil -- (an answer with no rows: "empty", none: "no answer")
+		P.Fallback(scan)
+		return
+	end
+	scan.partial, scan.t, scan.total, scan.done = partial or nil, time(), scan.count, scan.count
+	scan.co = coroutine.create(P.KeepSummary)
+end
+
+function P.SummaryStep(scan, now)
+	local A = C_AuctionHouse
+	if scan.co then -- (keeping it needs no open auction house: the rows are ours)
+		if not P.Resume(scan.co, scan) then
+			P.Finish(scan)
+		end
+		return
+	end
+	local rows = table.remove(scan.batches, 1)
+	if rows then
+		P.TakeRows(scan, rows) -- (one batch a frame: 500 rows at most)
+		return
+	end
+	if not P.ahOpen then
+		if scan.n > 0 then
+			scan.closed = true
+			P.EndSummary(scan, true) -- (closed during it: what was read is kept)
+		else
+			P.Finish(scan)
+		end
+		return
+	end
+	if scan.replaced then
+		P.EndSummary(scan, true) -- (the player's own browse search took the list: what was read is kept)
+		return
+	end
+	local paused = P.Paused(now)
+	scan.paused = paused or nil
+	local ready = LT.Value(A.IsThrottledMessageSystemReady)
+	local free = not paused and now - P.lastSend >= POLITE_GAP and ready ~= false
+	if scan.unsent then
+		if free then
+			if P.Ask(A.SendBrowseQuery, { searchString = "", sorts = {}, filters = {}, itemClassFilters = {} }) then
+				P.lastSend, scan.unsent, scan.sent = now, nil, now
 				return
 			end
+			P.Fallback(scan)
+		elseif paused then
+			scan.sent = now -- (the wait for the game starts once we ask)
+		elseif now - scan.sent >= REPLICATE_WAIT then
+			P.Fallback(scan)
 		end
+		return
 	end
-	scan.done, scan.n, scan.committing = scan.total, n, true
-	P.Commit(scan, found, nil, true)
+	if not scan.came then
+		if now - scan.sent >= REPLICATE_WAIT then
+			P.EndSummary(scan, true) -- (no answer to a page: what was read is kept)
+		end
+		return
+	end
+	if now - scan.came < SETTLE then
+		return
+	end
+	if LT.Value(A.HasFullBrowseResults) == true then
+		local whole = true
+		if scan.dirty then -- (someone else's browse answer meanwhile: the list may not be the whole house any more)
+			local list = LT.Value(A.GetBrowseResults)
+			whole = type(list) == "table" and #list == scan.count
+		end
+		P.EndSummary(scan, not whole)
+		return
+	end
+	if free then
+		if P.Ask(A.RequestMoreBrowseResults) then
+			P.lastSend, scan.sent, scan.came = now, now, nil
+		else
+			P.EndSummary(scan, true)
+		end
+	elseif paused then
+		scan.came = now -- (holding back for the player isn't the game not answering)
+	elseif now - scan.came >= REPLICATE_WAIT then
+		P.EndSummary(scan, true) -- (the throttle never got free: what was read is kept)
+	end
+end
+
+-- The coroutine keeping a price check: like a full scan's (P.Commit), without listings, spread or flow, and
+-- without touching the last full scan the next is compared with. A partial one keeps only what it saw.
+function P.KeepSummary(scan)
+	scan.committing = true
+	P.Commit(scan, scan.found, nil, true, scan.partial)
 	local saved = P.Saved()
 	if saved then
 		saved.summarized = scan.t
@@ -1439,7 +1644,8 @@ end
 
 -- Keeps a full scan: every item in it, and every item known here that wasn't (none listed); data not seen
 -- for KEEP goes. Then compares it with the session's last full scan of this house (listings gone early).
-function P.Commit(scan, found, sigs, keepLast)
+-- partial: a price check stopped early, only what it saw is kept (the rest isn't "none listed", no house scan time).
+function P.Commit(scan, found, sigs, keepLast, partial)
 	local key, t = scan.key, scan.t
 	local h = P.House(key)
 	if not h then
@@ -1461,7 +1667,7 @@ function P.Commit(scan, found, sigs, keepLast)
 			P.Yield()
 		end
 	end
-	for item, text in pairs(items) do
+	for item, text in pairs(partial and {} or items) do
 		if not found[item] then
 			local e = P.Decode(text)
 			if not e or t - e.seen > LOW_DAYS * DAY then
@@ -1482,7 +1688,9 @@ function P.Commit(scan, found, sigs, keepLast)
 	if not keepLast then -- (a price check has no listings: the last full scan stays what the next is compared with)
 		P.last = sigs and { key = key, t = t, cnt = sigs.cnt, bnd = sigs.bnd } or nil
 	end
-	h.scan = t
+	if not partial then
+		h.scan = t
+	end
 	P.decoded[key] = nil
 	P.Changed()
 	if W.Share and W.Share.Scanned then
@@ -1543,6 +1751,7 @@ function P.Status()
 	if scan then
 		s.running, s.kind, s.done, s.total, s.spell = true, scan.kind, scan.done, scan.total, scan.spell
 		s.waiting, s.committing = scan.waiting == true, scan.committing == true
+		s.paused, s.foreign = scan.paused == true, scan.foreign == true
 	end
 	s.nextFull = select(2, P.CanReplicate())
 	s.held = P.held and P.ahOpen and not scan and P.held.n or nil -- (listings of the game's own list to read)
@@ -1606,7 +1815,7 @@ function P.AskOwned(now)
 		return
 	end
 	P.ownedAsk = false
-	if pcall(A.QueryOwnedAuctions, SORTS) then
+	if P.Ask(A.QueryOwnedAuctions, SORTS) then
 		P.lastSend = now
 	end
 end
@@ -2750,12 +2959,23 @@ P.events:SetScript("OnEvent", function(_, event, a, b, c)
 		P.Changed()
 		P.Wake()
 	elseif event == "AUCTION_HOUSE_CLOSED" then
-		P.ahOpen, P.ownedAsk, P.held = false, false, nil
+		P.ahOpen, P.ownedAsk, P.held, P.foreign = false, false, nil, nil
+		wipe(P.seen)
+		P.seenN = 0
 		local aborting = scan and not scan.committing and (scan.kind == "replicate" or scan.kind == "summary")
+		if aborting and scan.kind == "summary" and (scan.count > 0 or scan.co) then
+			aborting = false -- (what it read is kept: the driver says so when it's done)
+		end
 		if aborting then
 			scan.abortSecs = math.max(0, math.floor(GetTime() - (scan.began or GetTime()) + 0.5))
 		end
-		if P.noted then
+		-- ours answered but not read to the end: the game still holds the list, the next opening reads it
+		-- (P.ResumeHeld; within the 15 minutes, while the list keeps its size)
+		local saved = P.Saved()
+		if aborting and scan.kind == "replicate" and scan.came and (not scan.held or scan.resumed) and not scan.foreign and saved then
+			saved.unread = { at = scan.t or time(), n = scan.n or P.HeldCount() }
+		end
+		if P.noted and not (scan and scan.kind == "summary" and not aborting) then
 			P.noted = false
 			if aborting and scan.kind == "summary" then
 				P.Note(L["Auction house closed %d s into the price check: aborted, nothing was kept."]:format(scan.abortSecs))
@@ -2778,6 +2998,8 @@ P.events:SetScript("OnEvent", function(_, event, a, b, c)
 	elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
 		if scan and scan.kind == "replicate" and scan.waiting and not scan.came then
 			P.ReplicateAnswered(scan)
+		elseif P.foreign then
+			P.foreign.came = true -- (another addon's list came while ours ran: read once ours is done)
 		end
 	elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
 		if scan and scan.kind == "summary" and not scan.unsent and not scan.co then
@@ -2804,6 +3026,16 @@ P.events:SetScript("OnEvent", function(_, event, a, b, c)
 		end
 	elseif scan and scan.inflight and not scan.inflight.came and SameItem(a, scan.inflight.item) then
 		scan.inflight.came = GetTime() -- (COMMODITY_SEARCH_RESULTS_UPDATED, ITEM_SEARCH_RESULTS_UPDATED)
+	elseif P.ahOpen and (event == "COMMODITY_SEARCH_RESULTS_UPDATED" or event == "ITEM_SEARCH_RESULTS_UPDATED") then
+		-- (someone else's search answered: the player's, the Sell tab's, another addon's)
+		local item = type(a) == "table" and Number(a.itemID) or Number(a)
+		if item and (P.seen[item] or P.seenN < SEEN_MAX) then
+			if not P.seen[item] then
+				P.seenN = P.seenN + 1
+			end
+			P.seen[item] = { key = type(a) == "table" and a or nil, at = GetTime() }
+			P.Wake()
+		end
 	end
 end)
 P.EVENTS = { "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED",
@@ -2834,6 +3066,7 @@ function P.Start()
 		saved[key] = type(saved[key]) == "table" and saved[key] or {}
 	end
 	P.Import()
+	P.Hook()
 	local frame = _G.AuctionHouseFrame
 	P.ahOpen = type(frame) == "table" and frame.IsShown and frame:IsShown() == true or false
 	P.houseDue = P.ahOpen
@@ -2851,6 +3084,7 @@ function P.Stop()
 	P.running = false
 	P.scan, P.job, P.merchantDue, P.houseDue, P.ownedDue, P.ownedAsk, P.ahOpen = nil, nil, false, false, false, false, false
 	P.notes, P.last, P.decoded, P.long = {}, nil, {}, {}
+	P.seen, P.seenN, P.foreign, P.autoScan = {}, 0, nil, false
 	P.driver:Hide()
 	P.Changed()
 end

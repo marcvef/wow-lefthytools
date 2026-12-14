@@ -770,5 +770,8 @@ ns.CHANGELOG = {
 	{ id = 254, module = "whypoor",
 		en = { "Alt chart: price spikes left out", "The Alt chart in the item tooltip now leaves out absurd high prices like the main chart does, also for scans saved earlier: the real prices stay readable." },
 		de = { "Alt-Diagramm: Preisspitzen weg", "Das Alt-Diagramm im Item-Tooltip lässt absurd hohe Preise jetzt wie das Hauptdiagramm weg, auch bei früher gespeicherten Scans: Die echten Preise bleiben lesbar." } },
+	{ id = 255, module = "whypoor",
+		en = { "Auction house usable while scanning", "Opening the auction house runs a full scan again (once the game allows one), which doesn't block searching, buying or selling; closed before it was read, the next opening reads it without asking again. The price check is its own button now and waits whenever you use the auction house. Your own searches and other addons' full scans (Auctionator...) count as prices too." },
+		de = { "Auktionshaus bleibt beim Scannen nutzbar", "Beim Öffnen des Auktionshauses läuft wieder ein voller Scan (sobald das Spiel einen erlaubt), der Suchen, Kaufen und Verkaufen nicht blockiert; schließt du vorher, liest das nächste Öffnen ihn, ohne neu zu fragen. Die Preisprüfung hat jetzt einen eigenen Button und wartet, sobald du das Auktionshaus benutzt. Deine eigenen Suchen und die vollen Scans anderer Addons (Auctionator ...) zählen auch als Preise." } },
 	-- New entries go here, at the end.
 }

@@ -78,6 +78,8 @@ function S.State(now)
 	if st.running and st.kind == "summary" then
 		if st.committing then
 			return L["Saving the prices, keep the auction house open."], 1, 0.35, 0.7, 1
+		elseif st.paused then
+			return L["Paused while you use the auction house: %d items so far."]:format(st.done or 0), 0.3, 0.6, 0.6, 0.6
 		elseif st.waiting then
 			local wait = math.floor(now - ((P.scan and P.scan.sent) or now))
 			return L["Waiting for the game (%d s), keep the auction house open."]:format(math.max(0, wait)), 0, 0.35, 0.7, 1

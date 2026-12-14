@@ -670,11 +670,14 @@ across the top with your goal: "Mount: 34g of 100g · ~3g/h · at this rate at l
   what the riding trainer shows you (with your reputation discount) once you've opened their window;
   until then a guide figure, said so. `/whypoor goal clear` goes back to the mount.
 
-**Prices**: opening the auction house checks every item's lowest price and how many are listed (a quick price
-check, at most every 5 minutes; setting *Check prices when the auction house opens*), a little each frame so
-nothing stutters. The *Full scan* button on the auction house window reads every single listing (for the spread
-of prices and how fast things sell; the game may answer one only every 15 minutes, the button counts down what is
-left). Closing the auction house during a scan says it was aborted and after how many seconds. The
+**Prices**: opening the auction house reads every single listing (a full scan) once the game allows one again
+(every 15 minutes; setting *Full scan when the auction house opens*). It is one request, read a little each frame,
+so you can search, buy and sell right away and nothing stutters; if you close the auction house before it is read,
+the next opening reads it without asking again. Your own searches and other addons' full scans (Auctionator...)
+count too. The *Full scan* button reads every listing whenever you want (the game may answer one only every 15
+minutes, the button counts down what is left); *Price check* reads every item's lowest price and how many are
+listed without that limit, and waits whenever you use the auction house (your own search stops it, keeping what
+it read). The
 line above the list says what's going on ("Reading the auction house: 45%", "Working them out: step 7 of 11"). Two weeks of each item's lowest price give its
 usual price; prices that jump around are marked unstable and left out of the ideas. A price with only one day of
 scans counts too while it's fresh, marked as less sure. Items on your Stocks watch

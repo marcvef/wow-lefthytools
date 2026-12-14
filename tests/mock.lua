@@ -2312,6 +2312,8 @@ C_AuctionHouse = {
 		end
 	end,
 	GetItemSearchResultsQuantity = function(key) return not AH_COMMODITY[key.itemID] and AHTotal(key.itemID) or 0 end,
+	HasFullItemSearchResults = function(key) return not AH_ITEM_PARTIAL end, -- (AH_ITEM_PARTIAL: more rows to come)
+	HasFullCommoditySearchResults = function(id) return true end,
 	ReplicateItems = function()
 		AH_REPLICATES = AH_REPLICATES + 1
 		if AH_REPLICATE_NONE then return end
