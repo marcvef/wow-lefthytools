@@ -1535,12 +1535,7 @@ function Wn.ScanLine()
 	if type(s) ~= "table" or not s.running then
 		return nil
 	end
-	if s.kind == "summary" then
-		if s.committing then
-			return L["Keeping the auction house's prices..."]
-		end
-		return L["Checking the auction house's prices: %d items"]:format(Num(s.done) or 0)
-	elseif s.kind == "replicate" then
+	if s.kind == "replicate" then
 		if s.waiting then
 			return L["Asking the auction house for all its listings..."]
 		elseif s.committing then
@@ -2044,9 +2039,6 @@ function Wn.SettingsChanged()
 	if Wn.scanButton then
 		Wn.scanButton:SetShown(on and true or false)
 	end
-	if Wn.priceButton then
-		Wn.priceButton:SetShown(on and true or false)
-	end
 	if Wn.frame and Wn.frame:IsShown() then
 		Wn.state.due = true
 	end
@@ -2082,7 +2074,7 @@ end
 -- The full scan's button left of it: starts a whole scan (every listing) by hand, whenever. The game may only
 -- answer one every 15 minutes: its label counts down what is left of them after the last answered one (a hint,
 -- the click always asks). After a full scan the game never answered but that left it holding a list (another
--- addon's scan from before), the same button reads that list instead. Left of it the price check's button.
+-- addon's scan from before), the same button reads that list instead.
 -- Each looks again once a second, only while shown; nothing idle otherwise.
 function Wn.MakeScanButton(ah, anchor)
 	local b = CreateFrame("Button", nil, ah, "UIPanelButtonTemplate")
@@ -2139,48 +2131,6 @@ function Wn.MakeScanButton(ah, anchor)
 	b:Look()
 	Wn.scanButton = b
 
-	-- The price check (P.ScanSummary): every item's lowest price and how many are listed, no 15 minutes. It holds
-	-- back while the player uses the auction house, so it can take a while; it keeps what it read when stopped.
-	local c = CreateFrame("Button", nil, ah, "UIPanelButtonTemplate")
-	c:SetSize(110, 20)
-	c:SetPoint("RIGHT", b, "LEFT", -4, 0)
-	local csince = 1
-	function c:Look()
-		local P = W.Prices
-		local s = P and P.Status and P.Status()
-		local busy = type(s) == "table" and s.running
-		if busy and s.kind == "summary" then
-			self:SetText(s.paused and L["Paused..."] or L["Checking..."])
-		else
-			self:SetText(L["Price check"])
-		end
-		self:SetShown(anchor:IsShown())
-		self:SetEnabled(not busy and P ~= nil and P.running == true)
-	end
-	c:SetScript("OnClick", function(self)
-		local P = W.Prices
-		if P and P.ScanSummary then
-			P.ScanSummary()
-		end
-		self:Look()
-		b:Look()
-	end)
-	c:SetScript("OnUpdate", function(self, elapsed)
-		csince = csince + (elapsed or 0)
-		if csince >= 1 then
-			csince = 0
-			LT.Guard("WhyPoor.priceButton", self.Look, self)
-		end
-	end)
-	c:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine(L["Price check"])
-		GameTooltip:AddLine(L["Every item's lowest price and how many are listed, without the full scan's 15 minutes. It never gets in your way: while you search, buy or sell it waits, and if you search something yourself it stops and keeps what it has read."], 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	c:SetScript("OnLeave", Untip)
-	c:Look()
-	Wn.priceButton = c
 end
 
 Wn.loader = CreateFrame("Frame")

@@ -674,10 +674,10 @@ across the top with your goal: "Mount: 34g of 100g · ~3g/h · at this rate at l
 (every 15 minutes; setting *Full scan when the auction house opens*). It is one request, read a little each frame,
 so you can search, buy and sell right away and nothing stutters; if you close the auction house before it is read,
 the next opening reads it without asking again. Your own searches and other addons' full scans (Auctionator...)
-count too. The *Full scan* button reads every listing whenever you want (the game may answer one only every 15
-minutes, the button counts down what is left); *Price check* reads every item's lowest price and how many are
-listed without that limit, and waits whenever you use the auction house (your own search stops it, keeping what
-it read). The
+count too, and so does every browse list you or another addon load: Auctionator's normal scan gives every item's
+lowest price and how many are listed, and your own Buy tab searches count for the items they show. The *Full scan*
+button reads every listing whenever you want (the game may answer one only every 15 minutes, the button counts down
+what is left). An older price never replaces a newer one. The
 line above the list says what's going on ("Reading the auction house: 45%", "Working them out: step 7 of 11"). Two weeks of each item's lowest price give its
 usual price; prices that jump around are marked unstable and left out of the ideas. A price with only one day of
 scans counts too while it's fresh, marked as less sure. Items on your Stocks watch

@@ -776,5 +776,8 @@ ns.CHANGELOG = {
 	{ id = 256, module = "whypoor",
 		en = { "Margins checks wait for you", "The recipe price checks at the auction house (Margins) now wait the same way: a search every 2 seconds, and none while you search, buy or list an auction, so the Post button stays usable." },
 		de = { "Margins-Prüfungen warten auf dich", "Die Rezept-Preisprüfungen am Auktionshaus (Margins) warten jetzt genauso: eine Suche alle 2 Sekunden und keine, während du suchst, kaufst oder eine Auktion erstellst, sodass der Button zum Einstellen nutzbar bleibt." } },
+	{ id = 257, module = "whypoor",
+		en = { "Auctionator's scan counts", "WhyPoor? now reads every browse list you or another addon load at the auction house: Auctionator's normal scan gives every item's lowest price and how many are listed, and your own searches on the Buy tab count too. So the Price check button is gone. An older price never replaces a newer one. The full scan stays as it was." },
+		de = { "Auctionators Scan zählt", "WhyPoor? liest jetzt jede Browse-Liste, die du oder ein anderes Addon am Auktionshaus laden: Auctionators normaler Scan liefert den niedrigsten Preis jedes Items und wie viele angeboten werden, und deine eigenen Suchen im Kaufen-Tab zählen auch. Deshalb ist der Button Preisprüfung weg. Ein älterer Preis ersetzt nie einen neueren. Der volle Scan bleibt, wie er war." } },
 	-- New entries go here, at the end.
 }

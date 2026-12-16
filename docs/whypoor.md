@@ -256,7 +256,7 @@ line of its own.
   full scan read), `friendScan` (the newest friend's data taken); for watched items `scans`, `daily`, `sold`,
   `friendSold`, `who` and `unwatched` (Long history, below).
 - `replicated`: when the last ReplicateItems the game answered was asked (one for all houses: the game's limit isn't
-  documented as per realm, so the safe reading); `summarized`: when the last price check was kept; `unread = { at, n }`: our full scan the
+  documented as per realm, so the safe reading); `summarized`: when the last whole browse list was read (Browse lists, below); `unread = { at, n }`: our full scan the
   house closed on while it was read, read from the game's list on the next opening (`P.ResumeHeld`).
 - `vendor[item]`: what a merchant asked for one, in gold only (`C_MerchantFrame.GetItemInfo`'s `price` for
   `stackCount`, not `hasExtendedCost`), every item a merchant's window showed, any realm. It's the price this
@@ -302,7 +302,7 @@ frame after `AUCTION_HOUSE_SHOW`, and at once by a scan). Neutral prices are kep
 while there's nothing to do):
 
 - Item by item (`P.ScanItems`): `C_AuctionHouse.SendSearchQuery(itemKey, price ascending, true)` one at a time,
-  polite like the price check (below): 2 s apart (`POLITE_GAP`), only when `IsThrottledMessageSystemReady` isn't
+  polite: 2 s apart (`POLITE_GAP`), only when `IsThrottledMessageSystemReady` isn't
   false, never within 5 s of the player's own request or while they list an auction (`P.Paused`, status `paused`); the
   answer read 0.2 s after its event: the first 50 rows' lowest for one, my own auctions left out
   (`numOwnerItems`, `containsOwnerItem`), and the listed quantity; no rows: none listed; no answer in 3 s: the
@@ -312,7 +312,7 @@ while there's nothing to do):
   and when the house closes after a note. Closing during a scan says after how many seconds it was aborted (since
   the scan was asked) and whether the game had answered yet: the numbers to find out whether an aborted
   `ReplicateItems` still counts for the game's 15-minute limit (not known yet).
-- A scan that keeps nothing says so (`P.Fallback`, a `P.Note` line): no answer in time (a full scan 90 s, a price check 30 s), or an empty one.
+- A scan that keeps nothing says so (`P.Fallback`, a `P.Note` line): no answer in time (90 s), or an empty one.
   `P.lastEnd = { kind = "done" | "cancelled" | "aborted" | "noanswer" | "empty" | "held", n, at, secs, came }`
   records how the last scan ended (aborted: the house closed before it was kept, `secs` after the ask, `came`: the
   game's answer had come). The 15-minute limit is the game's; WhyPoor? stores its own time (`replicated`) and
@@ -320,8 +320,7 @@ while there's nothing to do):
   `ReplicateItems` would taint their calls); it reads their answer instead (Others' requests, below).
 - **Progress window** (`ScanWindow.lua`, setting `scanWindow`, on): a small window above the auction house frame
   while a scan runs (`S.State`: waiting for the game with seconds, listings read of total with a bar, keeping
-  it; a price check says its items so far), then 8 s with how it ended (done: you can close; no answer / empty /
-  interrupted: nothing kept; aborted: also shown after the house closed). Hidden when the house closes otherwise. Built on the first scan; `P.ShowProgress` (from the driver tick and scan start/end) refreshes it, its own
+  it), then 8 s with how it ended (done: you can close; no answer / empty: nothing kept; aborted: also shown after the house closed). Hidden when the house closes otherwise. Built on the first scan; `P.ShowProgress` (from the driver tick and scan start/end) refreshes it, its own
   OnUpdate (4 a second) runs only while shown.
 - **On opening** (`AUCTION_HOUSE_SHOW` sets `P.autoScan`; the driver's next tick, never in a fight): a full scan
   (`P.ScanFull()`, below) when WhyPoor? is on, its setting `autoScan` (on) and the game's 15 minutes since the last
@@ -333,14 +332,16 @@ while there's nothing to do):
   button asks, as before. The buttons on the auction house window (`Wn.MakeScanButton`, left of the WhyPoor?
   button): *Full scan* calls `P.ScanFull(nil, true)`, which doesn't wait for our 15 minutes (its label counts down
   what is left of them, `nextFull`, a hint only; while the game holds a list it didn't answer with, `Status().held`,
-  the same button is *Use game's list*), and *Price check* calls `P.ScanSummary()`. `P.Status()` says what's going
+  the same button is *Use game's list*). There's no price check button any more (browse lists are read as they
+  come, below). `P.Status()` says what's going
   on (`running`, `kind`, `waiting` for the game's answer, `paused` for the player, `foreign`, `done` of `total` rows
   read, `committing` while it's kept, `nextFull`, `held`): the window's line.
 - **Others' requests** (`P.Hook`, once at the engine's start): post-hooks (`hooksecurefunc`, nobody's call is
   touched or tainted) on the auction house's requests (`SendSearchQuery`, `SendSellSearchQuery`, `SendBrowseQuery`,
   `RequestMore...`, `Post...`, `PlaceBid`, the commodity purchase, `CancelAuction`, `Query...`). Ours go through
   `P.Ask`, which marks them; anyone else's is the player's (Blizzard's UI) or another addon's: `P.Acted` notes the
-  time (`P.acted`, the price check holds back for it) and a browse search ends a running price check. Another
+  time (`P.acted`, our item-by-item searches hold back for it) and someone else's `SendBrowseQuery` starts a browse
+  session (`P.BrowseAsked`, with its query: Browse lists, below). Another
   addon's `ReplicateItems` (Auctionator, TSM...) is read too (`P.Foreign`, then `P.StartForeign` once nothing of ours
   runs, kind `replicate` with `foreign`): the same waiting and polling as ours, silent when it gets no answer, and
   its answer starts the game's 15 minutes for us as well (the limit is the client's, whoever asked).
@@ -349,18 +350,27 @@ while there's nothing to do):
   driver 0.2 s later, one a frame (`P.ReadSeen`), like one of ours (`P.Store`). A commodity's rows come cheapest
   first (the first 50); an item's come in the player's sort, so only a complete answer
   (`HasFullItemSearchResults`) is read, all its rows. No AH traffic of our own.
-- **Price check** (`P.ScanSummary`, kind `summary`; Auctionator's default scan), only from its button: one
-  `SendBrowseQuery` with an empty search, then `RequestMoreBrowseResults` until `HasFullBrowseResults`. Polite: a
-  request only `POLITE_GAP` (2 s) after our last, never within `IDLE` (5 s) of the player's own request
-  (`P.acted`) and never while they list an auction (`AuctionHouseFrame:IsListingAuctions()`): `P.Paused`, the
-  status says `paused` and no-answer clocks wait meanwhile. The first `AUCTION_HOUSE_BROWSE_RESULTS_UPDATED` is the
-  answer (its rows copied once), each `..._ADDED` brings a batch of 500 with it; `P.SummaryEvent` only queues them,
-  the driver takes one batch a frame (`P.TakeRows`): per item the lowest `minPrice` of its item keys (my own
-  listings included: the rows don't say) and the sum of `totalQuantity`. Then it's kept like a full scan's
-  (`P.KeepSummary`: `P.Commit` without listings, spread or flow, and without touching the last full scan the next is
-  compared with). Ended early (the player's browse search replaced our list, a later UPDATED left a list of another
-  size, no answer to a page in 30 s, the house closed), what was read is kept as `partial`: items not seen aren't
-  "none listed" and the house's scan time stays. Nothing read: the fallback note. No 15-minute limit.
+- **Browse lists** (`P.browse`; Auctionator's default scan, the Buy tab's searches): WhyPoor? sends no browse
+  search of its own (the old price check button is gone), it reads the lists others ask for, so it costs no traffic.
+  Auctionator's default scan is an empty `SendBrowseQuery` paged with `RequestMoreBrowseResults` to the end (its
+  `ReplicateItems` scan only when its "replicate scan" setting is on: Others' requests, above). A session starts at
+  someone's `SendBrowseQuery` (`P.BrowseAsked`; an answer whose ask we didn't see starts one too, never whole). The
+  first `AUCTION_HOUSE_BROWSE_RESULTS_UPDATED` after the ask is its answer (`GetBrowseResults`, copied once), each
+  `..._ADDED` brings its page; a later UPDATED (the list refreshed or replaced unseen) only marks it `dirty`. The
+  events only queue (`P.BrowseEvent`); the driver takes `BROWSE_ROWS` (500) a frame (`P.TakeBrowse`): per item the
+  lowest `minPrice` of its item keys (my own listings included: the rows don't say) and the sum of
+  `totalQuantity`, at the time the page came. Once the list held still `BROWSE_SETTLE` (2 s), or the house closed,
+  what's new is kept (`P.KeepBrowse`, a coroutine, 2 ms a frame, never while a scan of ours or the prune job runs:
+  they go over the same items): each item like a single search's answer (`P.Merge`; a watched item's point too,
+  `P.Record`). A **whole** list (`P.WholeQuery`: no search text, item classes or level range, no filter but all
+  qualities or none; read to the end, `HasFullBrowseResults`, not dirty) also says "none listed" for every other
+  item of its house, at the time it was asked (`summarized`, a `P.Note`). It is not a full scan: `h.scan` and the
+  last full scan (for the flow) stay, no listings, spread or flow, and `W.Share.Scanned` isn't called, so friends
+  get no offer of the house from it. Only items a friend watches go to them, as after a search
+  (`W.Share.Searched`: the `wf` points, a few small messages a minute at most per friend; Share.lua's limits).
+- **Older never over newer** (`P.Merge`): an answer older than the item's last kept one (a held list read late, a
+  browse page kept after a search) doesn't replace `seen`, `low` or `qty`; it only lowers its own day's lowest (and
+  gives the day a distribution where it has none). An older "none listed" changes nothing.
 - Everything (`P.ScanFull`): `ReplicateItems` (automatic callers like Margins' button only when the last answered
   one was 15 minutes ago, `replicated`; the button always), then `REPLICATE_ITEM_LIST_UPDATE`, which is when
   `replicated` is saved (an aborted ask that got no answer doesn't hold the next back), then every row read in a coroutine 2 ms a frame (a look at the

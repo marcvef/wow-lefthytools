@@ -416,7 +416,7 @@ local asked, queries = AH_REPLICATES, AH_BROWSE_QUERIES
 Fire("AUCTION_HOUSE_SHOW")
 Wait(0.1)
 check(AH_REPLICATES == asked + 1 and P.Status().kind == "replicate", "opened: one full scan asked")
-check(AH_BROWSE_QUERIES == queries, "no browse query (the price check is the button's)")
+check(AH_BROWSE_QUERIES == queries, "no browse query (WhyPoor? never asks one)")
 Run()
 check(P.lastEnd.kind == "done" and time() - DB().replicated <= 5, "read and kept, the game's 15 minutes start")
 Fire("AUCTION_HOUSE_CLOSED")
@@ -469,89 +469,105 @@ do
 	AH_REPLICATE_FILLER = filler
 end
 
-section("WhyPoor? prices: the price check button, polite to the player")
+section("WhyPoor? prices: browse lists someone else asked for are read (Auctionator's default scan, the Buy tab)")
 do
+	check(P.ScanSummary == nil, "no price check of our own any more")
 	noteLines = {}
 	AH_BROWSE = {}
 	for i = 1, 1200 do AH_BROWSE[i] = { 80000 + i, 100 + i, 2 } end
 	AH_BROWSE[#AH_BROWSE + 1] = { 80001, 90, 3 } -- (a second item key of the same item: its lowest, both counted)
 	DB().replicated = time() -- (no full scan on opening)
-	local lastFull = P.last
+	Put(81900, time() - 600, 4321, 2) -- (known from before, not in the list)
+	local h = DB().houses[REALM]
+	local houseScan, lastFull = h.scan, P.last
+	local scanned, searched = 0, {}
+	local realScanned, realSearched = S.Scanned, S.Searched
+	S.Scanned = function() scanned = scanned + 1 end
+	S.Searched = function(key, item) searched[item] = (searched[item] or 0) + 1 end
+	local db = W.DB()
+	local watchBefore = db.watch
+	db.watch = { 80001 }
 	Fire("AUCTION_HOUSE_SHOW")
 	Play(0.5)
-	check(not P.Status().running, "opening: no price check by itself")
-	queries = AH_BROWSE_QUERIES
-	local more = AH_BROWSE_MORE
-	check(P.ScanSummary() and P.Status().kind == "summary", "the button starts it")
-	Play(0.2)
-	check(AH_BROWSE_QUERIES == queries + 1, "one browse query")
-	Play(1.3)
-	check(AH_BROWSE_MORE == more, "the next page not within 2 s of the last request (the throttle stays free)")
-	Run(900)
-	check(AH_BROWSE_MORE == more + 2 and P.lastEnd.kind == "done", "1201 rows: two more pages, then kept")
-	g = P.Get(80001)
+	local queries, more = AH_BROWSE_QUERIES, AH_BROWSE_MORE
+	-- another addon's empty browse search, paged to the end as fast as the game answers
+	C_AuctionHouse.SendBrowseQuery({ searchString = "", sorts = {}, filters = {}, itemClassFilters = {} })
+	Wait(AH_ANSWER_DELAY + 0.01)
+	check(P.browse ~= nil and P.Get(81200) == nil, "the answer is taken in, not kept at once")
+	C_AuctionHouse.RequestMoreBrowseResults()
+	Wait(AH_ANSWER_DELAY + 0.01)
+	C_AuctionHouse.RequestMoreBrowseResults()
+	Wait(AH_ANSWER_DELAY + 0.01)
+	check(P.Get(80001) == nil or P.Get(80001).low ~= 90, "nothing kept while the pages still come")
+	Play(P.BROWSE_SETTLE + 1)
+	check(AH_BROWSE_QUERIES == queries + 1 and AH_BROWSE_MORE == more + 2, "WhyPoor? asked nothing itself")
+	local g = P.Get(80001)
 	check(g and g.low == 90 and g.qty == 5, "an item's lowest over its keys, quantities added")
 	check(P.Get(81200).low == 1300 and P.Get(81200).qty == 2, "the last row too")
-	check(DB().summarized and time() - DB().summarized <= 5, "when it was kept")
-	check(P.last == lastFull, "the last full scan (what the next is compared with) stays")
-	check(Notes():find("checking prices", 1, true) and Notes():find("prices checked", 1, true), "notes: checking, checked")
+	check(P.Decode(Items()[81900]).low == nil, "the whole house read: an item not in it is none listed")
+	check(DB().summarized and time() - DB().summarized <= 5, "when the whole list was read")
+	check(h.scan == houseScan and P.last == lastFull, "not a full scan: the house's scan time and the last full scan stay")
+	check(scanned == 0, "nothing offered to friends as a scan of the house")
+	check(searched[80001] == 1 and searched[80002] == nil, "a watched item: fresh for the friends who watch it, no other item")
+	check(P.Decode(h.scans[80001]) ~= nil or h.scans[80001] ~= nil, "a watched item's point")
+	check(Notes():find("whole browse list was read (1200 items)", 1, true), "a note: " .. Notes())
+	check(not P.Busy() or not P.BrowseBusy(), "nothing left to do")
 
-	-- the player searches meanwhile: it waits; their own browse search ends it, what was read is kept
-	for i = 1, 2000 do AH_BROWSE[i] = { 80000 + i, 200 + i, 2 } end -- (four pages)
-	Put(81900, time() - 600, 4321, 2) -- (known from before, on the last page)
+	-- the player's own search on the Buy tab: those items only, nothing else is "none listed"
+	AH_BROWSE = { { 80002, 150, 3 } }
+	Put(81901, time() - 600, 777, 1)
 	noteLines = {}
-	check(P.ScanSummary(), "again")
-	Play(2.5) -- (the first page came and was read)
-	check(P.Status().done > 0, "the first page read")
-	local function Asks() return AH_BROWSE_MORE + AH_BROWSE_QUERIES end
-	C_AuctionHouse.SendSearchQuery(C_AuctionHouse.MakeItemKey(ORE), {}, false) -- (the player, Blizzard's Buy tab)
-	more = Asks()
-	Play(3)
-	check(Asks() == more and P.Status().paused, "the player searched: nothing asked, paused")
-	Play(4)
-	check(Asks() > more and not P.Status().paused, "a few quiet seconds later: on again")
-	C_AuctionHouse.SendBrowseQuery({ searchString = "silk", sorts = {} }) -- (the player's own browse search)
-	Run(300)
-	check(P.lastEnd.kind == "done" and Notes():find("stopped for you", 1, true), "their browse search ended it: " .. Notes())
-	check(P.Get(80002).low == 202, "the rows read are kept")
-	check(P.Get(81900).low == 4321, "items it didn't get to aren't 'none listed'")
+	C_AuctionHouse.SendBrowseQuery({ searchString = "silk", sorts = {}, filters = {}, itemClassFilters = {} })
+	Play(P.BROWSE_SETTLE + 1)
+	check(P.Get(80002).low == 150 and P.Get(80002).qty == 3, "a search's rows are prices")
+	check(P.Decode(Items()[81901]).low == 777, "a search isn't the whole house: the others stay")
+	check(Notes() == "", "a search is read quietly")
 
-	-- the Sell tab: it waits while an auction is listed
-	local realAH = _G.AuctionHouseFrame
-	local listing = true
-	_G.AuctionHouseFrame = { IsListingAuctions = function() return listing end }
-	queries = AH_BROWSE_QUERIES
-	check(P.ScanSummary(), "started on the Sell tab")
-	Play(3)
-	check(AH_BROWSE_QUERIES == queries and P.Status().paused, "nothing asked while listing")
-	listing = false
-	Play(2.5)
-	check(AH_BROWSE_QUERIES == queries + 1, "asked once back")
-	_G.AuctionHouseFrame = realAH
-	-- closed during it: what was read is kept
-	Play(0.8)
-	noteLines = {}
+	-- Blizzard's empty search has every quality as its filters: whole; a filter of another kind: not
+	local enumBefore = Enum.AuctionHouseFilter
+	Enum.AuctionHouseFilter = { None = 0, UncollectedOnly = 1, UsableOnly = 2, UpgradesOnly = 3, ExactMatch = 4, PoorQuality = 5,
+		CommonQuality = 6, UncommonQuality = 7, RareQuality = 8, EpicQuality = 9, LegendaryQuality = 10, ArtifactQuality = 11 }
+	check(P.WholeQuery({ searchString = "", sorts = {}, filters = { 5, 6, 7, 8, 9, 10, 11 } }), "every quality: whole")
+	check(not P.WholeQuery({ searchString = "", sorts = {}, filters = { 2, 5, 6, 7, 8, 9, 10, 11 } }), "usable only: not whole")
+	check(not P.WholeQuery({ searchString = "", sorts = {}, filters = { 8, 9 } }), "some qualities: not whole")
+	check(not P.WholeQuery({ searchString = "", sorts = {}, filters = {}, itemClassFilters = { { classID = 2 } } }), "a class: not whole")
+	check(not P.WholeQuery({ searchString = "", sorts = {}, minLevel = 10 }), "a level range: not whole")
+	Enum.AuctionHouseFilter = enumBefore
+
+	-- closed while the pages come: what was read is kept, but it isn't the whole house
+	AH_BROWSE = {}
+	for i = 1, 1200 do AH_BROWSE[i] = { 80000 + i, 300 + i, 1 } end
+	Put(81902, time() - 600, 555, 1)
+	C_AuctionHouse.SendBrowseQuery({ searchString = "", sorts = {}, filters = {}, itemClassFilters = {} })
+	Wait(AH_ANSWER_DELAY + 0.01)
 	Fire("AUCTION_HOUSE_CLOSED")
-	Run(300)
-	check(P.lastEnd.kind == "done" and Notes():find("closed during the price check", 1, true), "closed during it: kept, says so: " .. Notes())
-	-- no answer
-	AH_BROWSE_NONE = true
-	noteLines = {}
-	Fire("AUCTION_HOUSE_SHOW")
-	Play(0.5)
-	check(P.ScanSummary(), "no answer: asked")
-	Play(2.5)
-	Wait(31)
-	Play(0.5)
-	check(Notes():find("no answer in 30 seconds", 1, true) and P.lastEnd.kind == "noanswer", "no answer: says nothing was kept")
-	AH_BROWSE_NONE = false
-	Fire("AUCTION_HOUSE_CLOSED")
-	Wait(0.1)
+	Play(1)
+	check(P.Get(80003).low == 303, "closed: the rows read are kept")
+	check(P.Decode(Items()[81902]).low == 555, "not read to the end: nothing else is none listed")
+	check(P.browse == nil and not P.Busy(), "the session goes, nothing left running")
+
+	S.Scanned, S.Searched = realScanned, realSearched
+	db.watch = watchBefore
+	P.WatchSet()
 	local house = P.House(P.HomeKey()) -- (the test's items go again: other files count this house's items)
-	for i = 1, 2000 do house.items[80000 + i] = nil end
+	for i = 1, 2000 do house.items[80000 + i] = nil; house.scans[80000 + i] = nil; house.daily[80000 + i] = nil end
+	house.unwatched[80001] = nil
 	P.decoded = {}
 	P.Changed()
 	AH_BROWSE = {}
+end
+
+section("WhyPoor? prices: an older answer never replaces a newer one")
+do
+	local t = time()
+	local e = P.Decode(P.Merge(nil, t, 100, 4))
+	e = P.Decode(P.Merge(e, t - 60, 50, 9))
+	check(e.seen == t and e.low == 100 and e.qty == 4, "the last scan stays the newer one")
+	check(e.days[1][2] == 50 and e.days[1][3] == 4, "the older one still counts for its day's lowest, not its count")
+	e = P.Decode(P.Merge(e, t - 30, nil, 0))
+	check(e.seen == t and e.low == 100, "an older 'none listed' changes nothing")
+	e = P.Decode(P.Merge(e, t + 60, nil, 0))
+	check(e.seen == t + 60 and e.low == nil and e.days[1][2] == 50, "a newer one does")
 end
 
 section("WhyPoor? prices: the player's own searches and other addons' full scans count")

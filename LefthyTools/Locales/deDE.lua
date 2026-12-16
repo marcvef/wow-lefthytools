@@ -1684,16 +1684,12 @@ L["Click: its quest · Right-click: map pin"] = "Klick: seine Quest · Rechtskli
 L["Tell me about auction house scans"] = "Über Auktionshaus-Scans informieren"
 L["A short chat line when an auction house scan starts and when it is done, and when you close the auction house during one (after how many seconds)."] =
 	"Eine kurze Chatzeile, wenn ein Auktionshaus-Scan beginnt und fertig ist und wenn du das Auktionshaus währenddessen schließt (nach wie vielen Sekunden)."
-L["Auction house: prices checked (%d items)."] = "Auktionshaus: Preise geprüft (%d Items)."
-L["Auction house: checking prices..."] = "Auktionshaus: Preise werden geprüft ..."
-L["Auction house closed %d s into the price check: aborted, nothing was kept."] = "Auktionshaus nach %d s der Preisprüfung geschlossen: abgebrochen, nichts wurde gespeichert."
 L["Auction house closed %d s after the scan was asked, while reading: aborted, nothing was kept."] = "Auktionshaus %d s nach der Scan-Anfrage geschlossen, beim Lesen: abgebrochen, nichts wurde gespeichert."
 L["Auction house closed %d s after the scan was asked, before the game answered: aborted, nothing was kept."] = "Auktionshaus %d s nach der Scan-Anfrage geschlossen, vor der Antwort des Spiels: abgebrochen, nichts wurde gespeichert."
 L["Auction house: scan done (%d items)."] = "Auktionshaus: Scan fertig (%d Items)."
 L["Auction house: scanning..."] = "Auktionshaus: Scan läuft ..."
 L["Auction house closed, scan cancelled."] = "Auktionshaus geschlossen, Scan abgebrochen."
 L["Auction house closed."] = "Auktionshaus geschlossen."
-L["Auction house: the game gave no answer in 30 seconds, nothing was kept."] = "Auktionshaus: Das Spiel hat 30 Sekunden lang nicht geantwortet, nichts wurde gespeichert."
 L["Auction house: scan done from the game's current list (%d items)."] = "Auktionshaus: Scan aus der aktuellen Liste des Spiels fertig (%d Items)."
 L["Auction house: reading the game's current list..."] = "Auktionshaus: Aktuelle Liste des Spiels wird gelesen ..."
 L["Auction house: the game gave no answer in %d seconds, nothing was kept."] = "Auktionshaus: Das Spiel hat %d Sekunden lang nicht geantwortet, nichts wurde gespeichert."
@@ -1704,6 +1700,7 @@ L["Use game's list"] = "Spiel-Liste nutzen"
 L["The game didn't answer the full scan, but it still holds the list of a recent one (maybe another addon's). This reads that list as it is now. It doesn't count for the 15 minutes between scans."] =
 	"Das Spiel hat den kompletten Scan nicht beantwortet, hält aber noch die Liste eines kürzlichen (vielleicht von einem anderen Addon). Das liest diese Liste so, wie sie jetzt ist. Sie zählt nicht für die 15 Minuten zwischen zwei Scans."
 L["Auction house: the game's answer was empty, nothing was kept."] = "Auktionshaus: Die Antwort des Spiels war leer, nichts wurde gespeichert."
+L["Auction house: the whole browse list was read (%d items)."] = "Auktionshaus: Die ganze Browse-Liste wurde gelesen (%d Items)."
 L["Show the progress of auction house scans"] = "Fortschritt von Auktionshaus-Scans anzeigen"
 L["A small window at the auction house while a whole scan runs: waiting for the game, how many listings are read, and when it is safe to close the auction house. It also says when a scan ended without keeping anything."] =
 	"Ein kleines Fenster am Auktionshaus, solange ein kompletter Scan läuft: Warten auf das Spiel, wie viele Angebote gelesen sind und wann du das Auktionshaus gefahrlos schließen kannst. Es sagt auch, wenn ein Scan endete, ohne etwas zu speichern."
@@ -1717,28 +1714,16 @@ L["The game's answer was empty, nothing was kept."] = "Die Antwort des Spiels wa
 L["Full scan when the auction house opens"] = "Voller Scan beim Öffnen des Auktionshauses"
 L["Opening the auction house reads every listing (a full scan) once the game allows one again: one request, then read a little each frame, so you can search, buy and sell right away. Within the game's 15 minutes nothing is asked; a scan the auction house closed on is read on the next opening. The prices give the Market tab's deals and the ideas' auction house prices. Off: only the buttons on the auction house window and Margins' scan button scan. Your own searches and other addons' full scans count either way."] =
 	"Beim Öffnen des Auktionshauses wird jedes Angebot gelesen (ein voller Scan), sobald das Spiel wieder einen erlaubt: eine Anfrage, dann ein bisschen pro Frame gelesen, sodass du sofort suchen, kaufen und verkaufen kannst. Innerhalb der 15 Minuten des Spiels wird nichts angefragt; ein Scan, bei dem das Auktionshaus geschlossen wurde, wird beim nächsten Öffnen gelesen. Die Preise liefern die Deals im Markt-Tab und die Auktionshaus-Preise der Ideen. Aus: Nur die Buttons am Auktionshaus-Fenster und der Scan-Button von Margins scannen. Deine eigenen Suchen und die vollen Scans anderer Addons zählen so oder so."
-L["Saving the prices, keep the auction house open."] = "Preise werden gespeichert, lass das Auktionshaus offen."
-L["Reading prices: %d of %d (%d%%). Keep the auction house open."] = "Preise lesen: %d von %d (%d%%). Lass das Auktionshaus offen."
-L["Loading prices: %d items so far. Keep the auction house open."] = "Preise laden: bisher %d Items. Lass das Auktionshaus offen."
 L["Aborted: the auction house was closed after %d s, nothing was kept."] = "Abgebrochen: Das Auktionshaus wurde nach %d s geschlossen, nichts wurde gespeichert."
-L["Price check stopped because you searched something else, nothing was kept."] = "Preisprüfung gestoppt, weil du etwas anderes gesucht hast, nichts wurde gespeichert."
-L["Checking the auction house's prices: %d items"] = "Auktionshaus-Preise werden geprüft: %d Items"
 L["Scanning..."] = "Scan läuft ..."
 L["Full scan (%d:%02d)"] = "Voller Scan (%d:%02d)"
 L["Full scan"] = "Voller Scan"
 L["Reads every single listing of the auction house, for the spread of prices (box plots) and how fast things sell. It takes a minute; keep the auction house open until it says it's done. The game may answer only one every 15 minutes: the time in the button is what's left of them. It runs by itself on opening when they're over (setting)."] =
 	"Liest jedes einzelne Angebot des Auktionshauses, für die Preisspanne (Boxplots) und wie schnell sich Sachen verkaufen. Das dauert eine Minute; lass das Auktionshaus offen, bis es fertig meldet. Das Spiel antwortet vielleicht nur alle 15 Minuten einmal: Die Zeit im Button ist, was davon noch übrig ist. Sind sie um, läuft er beim Öffnen von selbst (Einstellung)."
-L["Price check"] = "Preisprüfung"
 L["Checking..."] = "Prüfe ..."
-L["Paused..."] = "Pausiert ..."
-L["Every item's lowest price and how many are listed, without the full scan's 15 minutes. It never gets in your way: while you search, buy or sell it waits, and if you search something yourself it stops and keeps what it has read."] =
-	"Der niedrigste Preis jedes Items und wie viele angeboten werden, ohne die 15 Minuten des vollen Scans. Sie kommt dir nie in die Quere: Während du suchst, kaufst oder verkaufst, wartet sie, und suchst du selbst etwas, hört sie auf und behält, was sie schon gelesen hat."
-L["Paused while you use the auction house: %d items so far."] = "Pausiert, während du das Auktionshaus benutzt: bisher %d Items."
 L["Auction house: another addon asked for a full scan, WhyPoor? reads it too..."] = "Auktionshaus: Ein anderes Addon hat einen vollen Scan angefordert, WhyPoor? liest ihn mit ..."
 L["Auction house: reading the full scan the game still holds (the auction house closed before it was read)..."] =
 	"Auktionshaus: Lese den vollen Scan, den das Spiel noch hat (das Auktionshaus wurde geschlossen, bevor er gelesen war) ..."
-L["Auction house: price check stopped for you, the %d items read so far are kept."] = "Auktionshaus: Preisprüfung für dich gestoppt, die bisher gelesenen %d Items sind gespeichert."
-L["Auction house closed during the price check: the %d items read so far are kept."] = "Auktionshaus während der Preisprüfung geschlossen: Die bisher gelesenen %d Items sind gespeichert."
 L["Auction house: another addon's full scan read (%d items)."] = "Auktionshaus: Vollen Scan eines anderen Addons gelesen (%d Items)."
 
 L["Ideas for making money with this character: what is worth doing at your level, class, professions and place, and roughly how much it brings, from your own kills, the auction house's prices and the classic world database. Informational only."] =
